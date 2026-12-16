@@ -12,7 +12,7 @@ public:
  explicit ElectionTimeout(std::uint64_t seed,
                           std::uint32_t minimum_ms=350,
                           std::uint32_t maximum_ms=750)
-  :engine_(seed),distribution_(minimum_ms,maximum_ms){
+  :engine_(seed),distribution_(minimum_ms,maximum_ms>=minimum_ms?maximum_ms:minimum_ms){
   if(minimum_ms==0||maximum_ms<minimum_ms)
    throw std::invalid_argument("invalid election timeout range");
  }
