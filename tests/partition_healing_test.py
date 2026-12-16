@@ -9,6 +9,7 @@ from pathlib import Path
 
 sys.path.insert(0, os.path.dirname(__file__))
 from client_failover_test import ports, status, submit, wait_for_leader, wait_for_committed
+from replica_state_checks import assert_equal_committed_histories
 
 
 def await_condition(predicate, timeout=12):
@@ -35,12 +36,23 @@ def main(exe):
                         str(directory / f"node{node}.state")]
                 processes[node] = subprocess.Popen(
                     args, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, env=env)
+            # Different bounded per-link delays create asymmetric message timing.
+            # This exercises timing variation, not arbitrary packet reordering.
+            for node in range(3):
+                peer_delay = " ".join(
+                    f"{peer} {10 + 5 * ((node + peer) % 3)}"
+                    for peer in range(3) if peer != node
+                )
+                (directory / f"node{node}.delay").write_text(peer_delay)
             leader = wait_for_leader(cluster_ports, {0, 1, 2})
             initial = b"before-partition"
             committed, _, index = submit(cluster_ports[leader], initial)
             assert committed and index == 1
             wait_for_committed(cluster_ports, {0, 1, 2}, 1, initial)
             majority = {0, 1, 2} - {leader}
+            # Clear delays before partitioning: isolate topology effects.
+            for delay_file in directory.glob("node*.delay"):
+                delay_file.unlink()
             # Symmetric partition: old leader is excluded from a 2-node majority.
             (directory / f"node{leader}.block").write_text(
                 " ".join(map(str, sorted(majority))))
@@ -63,6 +75,11 @@ def main(exe):
             wait_for_committed(cluster_ports, {0, 1, 2}, 2, updated, timeout=15)
             states = [status(port) for port in cluster_ports]
             assert all(s["commit"] == 2 and s["count"] == 2 for s in states)
+            history = assert_equal_committed_histories(
+                [directory / f"node{i}.state" for i in range(3)],
+                minimum_entries=2,
+            )
+            assert [entry[1] for entry in history] == [initial, updated]
             print(f"PASS isolated leader={leader}, majority leader={replacement}, "
                   "minority rejected, healed 3/3 committed entries", flush=True)
         finally:
