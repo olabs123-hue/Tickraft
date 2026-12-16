@@ -42,7 +42,15 @@ def main():
         data = args.payload.encode("utf-8")
         if len(data) > 65535:
             parser.error("maximum payload is 65535 bytes")
-        result = exchange(args.port, b"\x05" + struct.pack(">I", len(data)) + data)
+        if args.request_id:
+            key = args.request_id.encode("utf-8")
+            if not 1 <= len(key) <= 128 or len(key) + len(data) + 10 > 65535:
+                parser.error("identified entry exceeds ID or log-entry size limit")
+            message = bytes([9]) + struct.pack(">I", len(key)) + key
+            message += struct.pack(">I", len(data)) + data
+        else:
+            message = bytes([5]) + struct.pack(">I", len(data)) + data
+        result = exchange(args.port, message)
         if len(result) != 18 or result[0] != 6:
             raise ValueError("invalid submission response")
         term, index = struct.unpack(">QQ", result[1:17])
