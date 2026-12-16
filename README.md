@@ -102,3 +102,9 @@ python3 scripts/tickraft_client.py 19000 status
 python3 scripts/tickraft_client.py 19000 submit "market-data-tick-001"
 ```
 Submit to the current leader's port; non-leaders reject the submission. The `client_commit_survives_failover` integration test verifies that a binary client entry is committed, the leader is terminated, and a replacement leader preserves that committed entry and commits another. This remains a minimal demo protocol: no request IDs, deduplication, redirect discovery, snapshotting or production client retry semantics. The simple single-threaded event loop can block on outbound network attempts, lacks structured membership/configuration and external client access, and has not undergone distributed partition and adversarial safety verification. Do not interpret it as production-ready Raft.
+
+## M5 election hardening and recovery regression (feature branch)
+
+`tickraft_auto_node` now draws each new election deadline independently from a bounded 350–750 ms pseudorandom distribution. Seeds combine `std::random_device`, a monotonic clock sample, process ID and node ID; tests additionally verify deterministic seeded sequences, range checking and variation. This replaces the earlier deterministic per-node election stagger, while retaining the 110 ms heartbeat interval. The recovered-leader process integration test now restarts the original leader after a replacement has committed a second entry and checks that all three replicas converge on the same two committed entries.
+
+**Remaining safety work:** randomized timeouts reduce election collisions but do not establish a formal safety or liveness guarantee. The synchronous single-threaded RPC loop, adversarial partitions/delays, repeated seeded crash trials, durable corruption checks, ambiguous client timeouts, and recovery/replay under injected failures still require stronger testing.
