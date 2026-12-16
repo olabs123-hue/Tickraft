@@ -61,6 +61,29 @@ void PersistentRaftReplica::save()const{
  for(const auto& e:entries_){put64(bytes,e.term);put64(bytes,e.data.size());bytes+=e.data;}
  replace_durable(path_,bytes);
 }
+VoteRequest PersistentRaftReplica::begin_election(std::uint64_t own_id){
+ if(own_id>=cluster_size_)throw std::invalid_argument("candidate outside cluster");
+ if(term_==std::numeric_limits<std::uint64_t>::max())throw std::overflow_error("Raft term overflow");
+ ++term_;voted_for_=static_cast<std::int64_t>(own_id);save();
+ return {term_,own_id,static_cast<std::uint64_t>(entries_.size()),
+         entries_.empty()?0:entries_.back().term};
+}
+std::uint64_t PersistentRaftReplica::append_as_leader(std::uint64_t own_id,const std::string& data){
+ if(own_id>=cluster_size_||term_==0||voted_for_!=static_cast<std::int64_t>(own_id))
+  throw std::logic_error("local node has not started an election in current term");
+ if(data.size()>65535||entries_.size()>=100000)throw std::length_error("Raft log entry limit");
+ entries_.push_back({term_,data});save();
+ return static_cast<std::uint64_t>(entries_.size());
+}
+void PersistentRaftReplica::commit_through(std::uint64_t index){
+ if(index<=commit_)return;
+ if(index>entries_.size())throw std::out_of_range("commit exceeds local log");
+ // Raft leaders advance commitment by counting replicas only for an entry
+ // in their current term. Earlier entries become committed along with it.
+ if(entries_[static_cast<std::size_t>(index-1)].term!=term_)
+  throw std::logic_error("cannot directly commit prior-term entry");
+ commit_=index;save();
+}
 VoteResponse PersistentRaftReplica::on_vote(const VoteRequest& req){
  if(req.candidate_id>=cluster_size_)return {term_,false};
  if(req.term<term_)return {term_,false};
