@@ -22,7 +22,7 @@ private:
  const std::string& s_;std::size_t p_=0;
 };
 }
-std::string encode_raft_rpc(const RaftRpc& msg){
+std::string encode_raft_rpc(const WireRaftRpc& msg){
  std::string out;out.reserve(128);out.append("TRPC",4);put8(out,kVersion);
  std::visit([&out](const auto& m){
   using T=std::decay_t<decltype(m)>;
@@ -42,7 +42,7 @@ std::string encode_raft_rpc(const RaftRpc& msg){
  if(out.size()>kMaxTcpFrame)throw std::length_error("Raft RPC exceeds TCP frame cap");
  return out;
 }
-RaftRpc decode_raft_rpc(const std::string& bytes){
+WireRaftRpc decode_raft_rpc(const std::string& bytes){
  if(bytes.size()>kMaxTcpFrame)throw std::length_error("Raft RPC exceeds TCP frame cap");
  Reader r(bytes);if(r.bytes(4)!="TRPC")throw std::runtime_error("invalid Raft RPC magic");
  if(r.u8()!=kVersion)throw std::runtime_error("unsupported Raft RPC version");
