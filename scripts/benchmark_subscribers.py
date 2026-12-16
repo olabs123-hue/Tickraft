@@ -2,7 +2,7 @@
 """Measure committed-submit-to-subscriber delivery through three real Raft nodes.
 
 Scope: Linux loopback, three local processes, separate asyncio stream gateway,
-one elected Raft leader, and 1/2/4 simultaneous subscriber connections.
+one elected Raft leader, and up to 8 simultaneous subscriber connections.
 This measures client-observed latency from just BEFORE submit RPC to completed
 receipt of that event's subscriber frame, including Raft commit, gateway
 polling, buffering, and client scheduling. It is NOT wire-only latency or a
@@ -81,12 +81,16 @@ def open_subscriber(port):
 def read_all(conn,event_count):
     observed={}
     last_cursor=0
+    last_index=0
     while len(observed)<event_count:
         committed,cursor,records=recv_page(conn)
         if cursor<last_cursor or committed<cursor:
             raise AssertionError("subscriber cursor regressed")
         last_cursor=cursor
         for index,_,payload in records:
+            if index<=last_index:
+                raise AssertionError(f"out-of-order subscriber index {index} after {last_index}")
+            last_index=index
             if index in observed:
                 raise AssertionError(f"duplicate subscriber event index {index}")
             observed[index]=(payload,time.monotonic_ns())
@@ -146,6 +150,7 @@ def trial(executable,subscriber_count,events,interval_ms,scenario):
             with ThreadPoolExecutor(max_workers=subscriber_count) as pool:
                 readers=[pool.submit(read_all,conn,events) for conn in subscribers]
                 begin=time.monotonic_ns()
+                submit_finished=begin
                 for index,payload in enumerate(payloads,1):
                     submitted[index]=time.monotonic_ns()
                     accepted,_,commit_index=submit(assigned[leader],payload)
@@ -153,6 +158,7 @@ def trial(executable,subscriber_count,events,interval_ms,scenario):
                         raise AssertionError(
                             f"leader commit failure: expected index {index}, "
                             f"got {commit_index}, accepted={accepted}")
+                    submit_finished=time.monotonic_ns()
                     if interval_ms:
                         time.sleep(interval_ms/1000)
                 received=[future.result(timeout=max(18,events*.2)) for future in readers]
@@ -173,11 +179,15 @@ def trial(executable,subscriber_count,events,interval_ms,scenario):
             if len(histories)!=events or [x[1] for x in histories]!=payloads:
                 raise AssertionError("durable committed event history mismatch")
             elapsed=max(1,finished-begin)/1e9
+            submission_elapsed=max(1,submit_finished-begin)/1e9
             result={
                 "subscribers":subscriber_count,"submitted_entries":events,
                 "delivered_entries":events*subscriber_count,
                 "duration_s":round(elapsed,3),
+                "submit_phase_s":round(submission_elapsed,3),
+                "achieved_unique_submit_rate_per_s":round(events/submission_elapsed,2),
                 "observed_delivery_rate_events_per_s":round(events*subscriber_count/elapsed,2),
+                "all_subscribers_in_order":True,
                 "submit_to_receive_ms":{
                     "median":round(statistics.median(latencies),3),
                     "p95_sample":round(percentile(latencies,95),3),
@@ -219,7 +229,8 @@ def main():
                 "includes quorum commit and gateway polling",
         "limits":"Exploratory paced workload; p95_sample is an empirical within-run "
                  "percentile, not a population estimate or SLA. "
-                 "Delivery rate includes fan-out copies; not sustained market-event ingest.",
+                 "Delivery rate includes fan-out copies; not sustained market-event ingest. "
+                 "Zero interval is closed-loop sequential client requests, NOT an independently offered rate.",
         "events_per_scenario":args.events,
         "submission_interval_ms":args.interval_ms,
         "results":results,
