@@ -104,7 +104,7 @@ async def run():
         finally:
             for writer in writers:
                 writer.close()
-                with contextlib.suppress(Exception):
+                with contextlib.suppress(ConnectionResetError, BrokenPipeError, OSError):
                     await writer.wait_closed()
             server.close()
             await server.wait_closed()
