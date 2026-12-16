@@ -181,3 +181,7 @@ add_test(NAME operational_monitor_live_outage_detection
          COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/monitor_live_test.py
                  $<TARGET_FILE:tickraft_auto_node>)
 set_tests_properties(operational_monitor_live_outage_detection PROPERTIES TIMEOUT 55)
+
+add_test(NAME operational_health_watch_alert_transitions
+         COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/watch_cluster_tests.py)
+set_tests_properties(operational_health_watch_alert_transitions PROPERTIES TIMEOUT 10)
