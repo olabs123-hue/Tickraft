@@ -23,6 +23,8 @@ ctest --test-dir build --output-on-failure
 ./build/tickraft_raft_tests
 ~~~
 
+The development branch currently registers **41 automated CTest tests** in `CMakeLists.txt`, covering C++ unit-style checks and Python-driven integration/regression scenarios. This counts **CTest registrations**, not every individual assertion or test case inside an executable. Run `ctest --test-dir build -N` to inspect the registration list and `ctest --test-dir build --output-on-failure` to execute it. GitHub Actions runs these checks on pushes and pull requests.
+
 No external dependency or GoogleTest installation is required yet; the test executable uses a lightweight assertion harness.
 
 ## Architecture (development branch)
