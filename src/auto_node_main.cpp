@@ -1,4 +1,5 @@
 #include "tickraft/election_timer.hpp"
+#include "tickraft/idempotency.hpp"
 #include "tickraft/network_campaign.hpp"
 #include "tickraft/partition_fault.hpp"
 #include "tickraft/network_replica.hpp"
@@ -124,7 +125,8 @@ int main(int argc,char** argv){
     }else if(const auto* submit=std::get_if<tickraft::ClientSubmit>(&rpc)){
      // Only a currently elected leader can accept a proposal.
      // Ambiguous timeouts are not automatically retried or deduplicated.
-     const bool committed=campaign.leader()&&campaign.propose(submit->data);
+     const bool committed=campaign.leader()&&
+      !tickraft::reserved_internal_payload(submit->data)&&campaign.propose(submit->data);
      response=tickraft::ClientResult{replica.term(),replica.commit_index(),committed};
      if(!campaign.leader())deadline=Clock::now()+election_timeout.next();
     }else if(const auto* identified=std::get_if<tickraft::IdentifiedSubmit>(&rpc)){
