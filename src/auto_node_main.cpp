@@ -1,3 +1,4 @@
+#include "tickraft/election_timer.hpp"
 #include "tickraft/network_campaign.hpp"
 #include "tickraft/network_replica.hpp"
 #include "tickraft/raft_rpc.hpp"
@@ -8,6 +9,7 @@
 #include <cstdlib>
 #include <iostream>
 #include <poll.h>
+#include <random>
 #include <stdexcept>
 #include <string>
 #include <sys/socket.h>
@@ -38,10 +40,11 @@ std::uint16_t parse_port(const char* text){
  return static_cast<std::uint16_t>(n);
 }
 using Clock=std::chrono::steady_clock;
-std::chrono::milliseconds election_delay(std::uint64_t id,std::uint64_t term){
- // Per-node and per-term offsets reduce simultaneous elections in the demo.
- // This is NOT an independently random election schedule.
- return std::chrono::milliseconds(420+170*id+37*(term%5));
+std::uint64_t election_seed(std::uint64_t id){
+ std::random_device source;
+ const auto clock=static_cast<std::uint64_t>(Clock::now().time_since_epoch().count());
+ return (static_cast<std::uint64_t>(source())<<32)^source()^
+        clock^(static_cast<std::uint64_t>(::getpid())<<16)^id;
 }
 }
 int main(int argc,char** argv){
@@ -59,8 +62,9 @@ int main(int argc,char** argv){
    throw std::invalid_argument("ports must be unique");
   tickraft::PersistentRaftReplica replica(argv[5]);
   tickraft::NetworkCampaign campaign(replica,id,ports);
+  tickraft::ElectionTimeout election_timeout(election_seed(id));
   tickraft::TcpListener listener(ports[static_cast<std::size_t>(id)]);
-  auto deadline=Clock::now()+election_delay(id,replica.term());
+  auto deadline=Clock::now()+election_timeout.next();
   auto heartbeat_at=Clock::now();
   std::cout<<"READY "<<id<<std::endl;
   while(running){
@@ -69,13 +73,13 @@ int main(int argc,char** argv){
     const bool quorum=campaign.heartbeat();
     if(!quorum){
      campaign.step_down();
-     deadline=Clock::now()+election_delay(id,replica.term());
+     deadline=Clock::now()+election_timeout.next();
      std::cout<<"QUORUM_LOST "<<id<<std::endl;
     }
     heartbeat_at=Clock::now()+std::chrono::milliseconds(110);
    } else if(!campaign.leader() && now>=deadline){
     const bool elected=campaign.elect();
-    deadline=Clock::now()+election_delay(id,replica.term());
+    deadline=Clock::now()+election_timeout.next();
     if(elected){
      std::cout<<"LEADER "<<id<<" "<<replica.term()<<std::endl;
      heartbeat_at=Clock::now();
@@ -103,21 +107,21 @@ int main(int argc,char** argv){
      response=answer;
      if(answer.granted){
       campaign.step_down();
-      deadline=Clock::now()+election_delay(id,replica.term());
+      deadline=Clock::now()+election_timeout.next();
      }
     }else if(const auto* req=std::get_if<tickraft::AppendRequest>(&rpc)){
      const auto answer=replica.on_append(*req);
      response=answer;
      if(req->term>=replica.term() && answer.success){
       if(req->leader_id!=id)campaign.step_down();
-      deadline=Clock::now()+election_delay(id,replica.term());
+      deadline=Clock::now()+election_timeout.next();
      }
     }else if(const auto* submit=std::get_if<tickraft::ClientSubmit>(&rpc)){
      // Only a currently elected leader can accept a proposal.
      // Ambiguous timeouts are not automatically retried or deduplicated.
      const bool committed=campaign.leader()&&campaign.propose(submit->data);
      response=tickraft::ClientResult{replica.term(),replica.commit_index(),committed};
-     if(!campaign.leader())deadline=Clock::now()+election_delay(id,replica.term());
+     if(!campaign.leader())deadline=Clock::now()+election_timeout.next();
     }else if(std::holds_alternative<tickraft::StatusRequest>(rpc)){
      tickraft::StatusResponse status;
      status.term=replica.term();status.commit_index=replica.commit_index();
