@@ -345,3 +345,17 @@ CTest verifies classifications using deterministic fault fixtures (`operational_
 #### Functional gateway readiness check
 
 The one-shot health probe additionally sends a read-only framed **type-10 subscriber request** with cursor `0` and page limit `1`, and requires a syntactically valid framed **type-11 subscriber response** with a non-regressing cursor and no resync error. A gateway that accepts TCP but returns an invalid or truncated response now produces `STREAM_GATEWAY_SUBSCRIPTION_FAILED`. The JSON includes `gateway_subscription_healthy`; a value of `null` indicates that the TCP gateway was unreachable, so no handshake was attempted. This is a minimal functional readiness check; it is **not a long-lived subscriber delivery test** or a substitute for external monitoring/alert delivery.
+
+### M8 foreground health watcher and opt-in alert delivery
+
+`scripts/watch_cluster.py` periodically runs the one-shot cluster health probe and appends timestamped **JSON Lines (JSONL)** status snapshots to a local file. It emits an alert transition only after the configured number of consecutive failing samples and a recovery notification when the next sample is healthy. Monitoring runs **only while this foreground command is active**; it does not create a daemon, install a scheduler or automatically notify anyone.
+
+```sh
+python3 scripts/watch_cluster.py --peers 19000 19001 19002 \
+  --gateway 19100 --interval 2 --samples 30 --consecutive 2 \
+  --output build/cluster-health-watch.jsonl
+```
+
+To optionally send state-transition notices to an **explicitly configured HTTPS receiver**, add `--webhook-url https://YOUR-ENDPOINT.example/alerts`; for bearer authentication use `--token-env TICKRAFT_ALERT_TOKEN` and supply that secret in the process environment. No webhook is called without this option. The HTTP request contains only transition name, alert codes and a timestamp; not the raw cluster status, addresses or logs. A webhook exception is written to JSONL as `WEBHOOK_DELIVERY_FAILED` and printed to stderr; notification delivery is best-effort, with no durable retry queue.
+
+CTest `operational_health_watch_alert_transitions` tests transient-fault suppression, persistent-fault alert delivery, recovery, append-only health samples, HTTPS URL restrictions and handling of failed webhook delivery without claiming success. **Limits:** foreground sampling is not long-running production observability, the probe's gateway check validates an initial subscription frame rather than continuous delivery, and HTTP notification routing/TLS certificates/recipient configuration must be supplied and managed by an operator.
