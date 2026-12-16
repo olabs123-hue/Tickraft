@@ -31,9 +31,10 @@ int main(){
   };
   const auto first=read_committed_page(log,4,0,2);
   CHECK(!first.resync_required&&first.committed_through==4);
-  CHECK(first.next_index==2&&first.records.size()==2);
+  CHECK(first.next_index==3&&first.records.size()==2);
   CHECK(first.records[1].payload==std::string("N",1)+char(0)+"UL");
   roundtrip(first);
+  // Cursor 3 skips the internal Raft barrier without exposing it.
   const auto second=read_committed_page(log,4,first.next_index,2);
   CHECK(second.records.size()==1&&second.records[0].index==4);
   CHECK(second.next_index==4);
