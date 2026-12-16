@@ -96,4 +96,9 @@ Build with CMake and run three terminals using distinct state files:
 ./build/tickraft_auto_node 1 19000 19001 19002 /tmp/tickraft-node1.state
 ./build/tickraft_auto_node 2 19000 19001 19002 /tmp/tickraft-node2.state
 ```
-For now, this autonomous runtime schedules elections and heartbeats **only**; it does not expose a client submission interface to call `NetworkCampaign::propose`. The separate manually-driven campaign tests cover majority log commits and catch-up. The simple single-threaded event loop can block on outbound network attempts, lacks structured membership/configuration and external client access, and has not undergone distributed partition and adversarial safety verification. Do not interpret it as production-ready Raft.
+The autonomous runtime now also accepts `ClientSubmit` and read-only `StatusRequest` messages over the same loopback TCP port. Only a currently elected leader attempts a client proposal, and it responds `committed=true` only after quorum acknowledgments. The read-only status includes local term, role, committed index, log length and last committed entry. A Python development client is provided:
+```sh
+python3 scripts/tickraft_client.py 19000 status
+python3 scripts/tickraft_client.py 19000 submit "market-data-tick-001"
+```
+Submit to the current leader's port; non-leaders reject the submission. The `client_commit_survives_failover` integration test verifies that a binary client entry is committed, the leader is terminated, and a replacement leader preserves that committed entry and commits another. This remains a minimal demo protocol: no request IDs, deduplication, redirect discovery, snapshotting or production client retry semantics. The simple single-threaded event loop can block on outbound network attempts, lacks structured membership/configuration and external client access, and has not undergone distributed partition and adversarial safety verification. Do not interpret it as production-ready Raft.
