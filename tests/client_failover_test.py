@@ -79,6 +79,34 @@ def wait_for_leader(ports_list, running, timeout=12):
     raise AssertionError("no unique leader after election")
 
 
+
+def wait_for_stable_leader(ports_list, running, timeout=15):
+    """Require a consistent unique leader across several heartbeat intervals."""
+    deadline = time.monotonic() + timeout
+    candidate = None
+    consecutive = 0
+    while time.monotonic() < deadline:
+        leaders = []
+        for node in running:
+            try:
+                if status(ports_list[node])["leader"]:
+                    leaders.append(node)
+            except (OSError, TimeoutError, RuntimeError, AssertionError):
+                continue
+        if len(leaders) == 1 and leaders[0] == candidate:
+            consecutive += 1
+        elif len(leaders) == 1:
+            candidate = leaders[0]
+            consecutive = 1
+        else:
+            candidate = None
+            consecutive = 0
+        if consecutive >= 5:
+            return candidate
+        time.sleep(.13)
+    raise AssertionError("no stable unique leader across heartbeat observations")
+
+
 def wait_for_committed(ports_list, running, expected, payload, timeout=10):
     deadline = time.monotonic() + timeout
     while time.monotonic() < deadline:
@@ -100,7 +128,7 @@ def main(exe):
             for i in range(3):
                 cmd = [exe, str(i), *map(str, cluster_ports), os.path.join(directory, f"node{i}.state")]
                 children[i] = subprocess.Popen(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-            leader = wait_for_leader(cluster_ports, set(children))
+            leader = wait_for_stable_leader(cluster_ports, set(children))
             data = b"market\x00tick:42"
             committed, _, index = submit(cluster_ports[leader], data)
             assert committed and index == 1, "leader did not quorum commit client entry"
@@ -109,7 +137,7 @@ def main(exe):
             children[leader].terminate()
             children[leader].wait(timeout=3)
             remaining = set(children) - {leader}
-            replacement = wait_for_leader(cluster_ports, remaining)
+            replacement = wait_for_stable_leader(cluster_ports, remaining)
             state = status(cluster_ports[replacement])
             assert state["commit"] >= 1 and state["payload"] == data
             print(f"REPLACED leader={replacement} retained-commit={state['commit']}", flush=True)
