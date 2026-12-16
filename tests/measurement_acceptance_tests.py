@@ -24,7 +24,9 @@ def valid_fixture():
         "all_subscribers_in_order":True,"durable_history_verified":True,
         "observed_delivery_rate_events_per_s":7.0,
         "submit_to_receive_ms":summary}]}
-    offered_summary={**summary,"p99_sample":3.5}
+    offered_summary={**summary,"p99_sample":3.5,
+                     "sample_count":6,
+                     "percentile_method":"linear_interpolation_n_minus_1"}
     offered={"cases":[{
         "unique_committed_entries":3,"subscribers":2,
         "fanout_copies_received":6,
@@ -59,6 +61,17 @@ def main():
             assert "missing/extra" in str(error)
         else:
             raise AssertionError("missing delivery was incorrectly accepted")
+        # Reject fabricated sample totals even when copy counts look valid.
+        data["cases"][0]["fanout_copies_received"]=6
+        data["cases"][0]["submit_start_to_receive_ms"]["sample_count"]=5
+        path.write_text(json.dumps(data))
+        try:
+            collect(folder)
+        except ValueError as error:
+            assert "sample count" in str(error)
+        else:
+            raise AssertionError("fabricated latency sample count was accepted")
+        data["cases"][0]["submit_start_to_receive_ms"]["sample_count"]=6
         # Reject a tail quantile that falls below the reported p95.
         data["cases"][0]["fanout_copies_received"]=6
         data["cases"][0]["submit_start_to_receive_ms"]["p99_sample"]=2.5
