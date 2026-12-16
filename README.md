@@ -359,3 +359,26 @@ python3 scripts/watch_cluster.py --peers 19000 19001 19002 \
 To optionally send state-transition notices to an **explicitly configured HTTPS receiver**, add `--webhook-url https://YOUR-ENDPOINT.example/alerts`; for bearer authentication use `--token-env TICKRAFT_ALERT_TOKEN` and supply that secret in the process environment. No webhook is called without this option. The HTTP request contains only transition name, alert codes and a timestamp; not the raw cluster status, addresses or logs. A webhook exception is written to JSONL as `WEBHOOK_DELIVERY_FAILED` and printed to stderr; notification delivery is best-effort, with no durable retry queue.
 
 CTest `operational_health_watch_alert_transitions` tests transient-fault suppression, persistent-fault alert delivery, recovery, append-only health samples, HTTPS URL restrictions and handling of failed webhook delivery without claiming success. **Limits:** foreground sampling is not long-running production observability, the probe's gateway check validates an initial subscription frame rather than continuous delivery, and HTTP notification routing/TLS certificates/recipient configuration must be supplied and managed by an operator.
+
+### M5–M7 extended verification (feature branch)
+
+**M5 (TCP cluster failover and recovery):** `follower_wal_restart_catchup` terminates each follower in turn while a two-node quorum continues committing new binary records, then restarts it with its original durable state file, waits for replication convergence and compares all three persisted committed histories. This supplements leader SIGKILL and leader restart recovery tests; it is **not** an exhaustive proof of all Raft failure modes or disk corruption recovery.
+
+**M6 (subscriber streaming):** the persistent `tickraft_stream_client.py` now optionally uses `--checkpoint PATH` to resume automatically at the last fully processed page cursor. The file is written via temporary-file fsync, atomic rename and directory fsync. Invalid JSON or out-of-range cursors fail closed. Explicit `--reset-checkpoint` starts over at cursor zero following a resync requirement:
+
+```sh
+python3 scripts/tickraft_stream_client.py 19100 --checkpoint build/subscriber-cursor.json --pages 20
+python3 scripts/tickraft_stream_client.py 19100 --checkpoint build/subscriber-cursor.json --reset-checkpoint --pages 20
+```
+
+Checkpoint persistence occurs **after** printing a complete page: a crash after printing but before checkpoint fsync can replay the page. Downstream consumers must deduplicate by log index if they require exactly-once business effects. This is **client-side** durable resume state, not a replicated server-side acknowledgment ledger, exactly-once delivery, or unlimited retention.
+
+**M7 (benchmark repeatability):** `scripts/benchmark_repeatability.py` starts a new local three-node cluster and subscriber gateway for each repetition, preserves every result, and records descriptive minimum, median and maximum of measured submit throughput, sample p95 receipt latency, maximum latency and scheduling delay. The CI job measures three independent eight-subscriber 60/s scenarios with 60 unique events each and archives `tickraft-subscriber-repeatability`:
+
+```sh
+python3 scripts/benchmark_repeatability.py ./build/tickraft_auto_node \
+  --subscribers 8 --rate 60 --events 60 --workers 8 --repetitions 3 \
+  --output build/repeatability-report.json
+```
+
+Variability across three short samples is reported, not hidden; it is **not** an independent machine measurement, confidence interval, long-running soak or p99/SLA guarantee. Only cite benchmark numbers after a successful CI run.
