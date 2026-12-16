@@ -176,3 +176,8 @@ set_tests_properties(measurement_acceptance_validation PROPERTIES TIMEOUT 10)
 add_test(NAME operational_monitor_alert_classification
          COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/monitor_cluster_tests.py)
 set_tests_properties(operational_monitor_alert_classification PROPERTIES TIMEOUT 10)
+
+add_test(NAME operational_monitor_live_outage_detection
+         COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/monitor_live_test.py
+                 $<TARGET_FILE:tickraft_auto_node>)
+set_tests_properties(operational_monitor_live_outage_detection PROPERTIES TIMEOUT 55)
