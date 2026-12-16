@@ -82,8 +82,10 @@ async def main():
         finally:
             for writer in writers:
                 writer.close()
-                with contextlib.suppress(Exception):
-                    await writer.wait_closed()
+                try:
+                    await asyncio.wait_for(writer.wait_closed(),.5)
+                except (Exception, asyncio.TimeoutError):
+                    writer.transport.abort()
             server.close()
             await server.wait_closed()
 
