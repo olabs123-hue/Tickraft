@@ -1,0 +1,67 @@
+#include "tickraft/network_campaign.hpp"
+#include "tickraft/transport.hpp"
+#include <stdexcept>
+#include <sys/socket.h>
+#include <sys/time.h>
+#include <unistd.h>
+namespace tickraft {
+namespace {
+struct Socket{
+ int fd;
+ explicit Socket(int f):fd(f){}
+ ~Socket(){if(fd>=0)::close(fd);}
+};
+}
+NetworkCampaign::NetworkCampaign(PersistentRaftReplica& self,std::uint64_t id,
+ std::vector<std::uint16_t> ports):self_(self),id_(id),ports_(std::move(ports)){
+ if(ports_.size()<3||ports_.size()%2==0||id_>=ports_.size())
+  throw std::invalid_argument("invalid cluster membership");
+ for(auto p:ports_)if(!p)throw std::invalid_argument("invalid peer port");
+}
+WireRaftRpc NetworkCampaign::exchange(std::size_t peer,const WireRaftRpc& message){
+ Socket sock(connect_loopback(ports_.at(peer)));
+ timeval timeout{};timeout.tv_sec=1;
+ if(::setsockopt(sock.fd,SOL_SOCKET,SO_RCVTIMEO,&timeout,sizeof(timeout))<0 ||
+    ::setsockopt(sock.fd,SOL_SOCKET,SO_SNDTIMEO,&timeout,sizeof(timeout))<0)
+  throw std::runtime_error("socket timeout setup failed");
+ send_frame(sock.fd,encode_raft_rpc(message));
+ std::string data;
+ if(!recv_frame(sock.fd,data))throw std::runtime_error("missing RPC response");
+ return decode_raft_rpc(data);
+}
+bool NetworkCampaign::elect(){
+ leader_=false;
+ const auto request=self_.begin_election(id_);
+ term_=request.term;
+ std::size_t votes=1;
+ for(std::size_t peer=0;peer<ports_.size();++peer){
+  if(peer==id_)continue;
+  try{
+   const auto response=std::get<VoteResponse>(exchange(peer,request));
+   if(response.term>term_){self_.observe_term(response.term);return false;}
+   if(response.term==term_&&response.granted)++votes;
+  }catch(const std::exception&){/* unreachable peers cannot cast votes */}
+ }
+ leader_=votes>ports_.size()/2;
+ return leader_;
+}
+bool NetworkCampaign::heartbeat(){
+ if(!leader())return false;
+ const auto& log=self_.entries();
+ AppendRequest message;
+ message.term=term_;message.leader_id=id_;
+ message.prev_log_index=log.size();
+ message.prev_log_term=log.empty()?0:log.back().term;
+ message.leader_commit=self_.commit_index();
+ std::size_t acknowledgments=1;
+ for(std::size_t peer=0;peer<ports_.size();++peer){
+  if(peer==id_)continue;
+  try{
+   const auto response=std::get<AppendResponse>(exchange(peer,message));
+   if(response.term>term_){self_.observe_term(response.term);leader_=false;return false;}
+   if(response.term==term_&&response.success)++acknowledgments;
+  }catch(const std::exception&){/* an offline peer is not an acknowledgment */}
+ }
+ return acknowledgments>ports_.size()/2;
+}
+}
