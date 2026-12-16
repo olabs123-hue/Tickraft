@@ -73,3 +73,9 @@ The M5 branch adds a loopback TCP listener/client and bounded length-prefixed bi
 `PersistentRaftReplica::begin_election(own_id)` durably increments the term and records a self-vote, returning a RequestVote with local log freshness metadata. `append_as_leader` durably stages an entry for a prospective leader, and `commit_through` enforces local bounds and the current-term commit restriction. Tests cover restart persistence, one-vote-per-term, and local commit guards.
 
 These are **building blocks, not proof of consensus**: the caller is responsible for collecting an actual majority of VoteResponses before invoking leader-side operations, and majority AppendResponses before advancing commit. An automatic election scheduler, network leader replication loop, quorum-vote enforcement, and failover tests are still outstanding. Do not use these primitives as a production cluster.
+
+## M5 manually driven TCP election/heartbeat (feature branch)
+
+`NetworkCampaign` connects to separate loopback `tickraft_node` follower processes and sends encoded `VoteRequest` RPCs, counts majority votes, and sends empty `AppendRequest` heartbeats. A peer's higher term is persisted locally and invalidates leadership. The cross-process test starts two follower processes and verifies the majority election, heartbeat acknowledgment, and rejection of an isolated minority candidacy.
+
+**Scope limitation:** This is a manually invoked, synchronous election/heartbeat driver, **not** a self-organizing cluster. It does not run randomized election timers, continuously maintain heartbeats, dynamically reconfigure peer membership, or replicate proposals over the network. A local candidate proposal is not a quorum-committed network entry. Integration of a continuous Raft event loop, follower catch-up, quorum-based commit advancement, and crash/partition recovery remains required before M5 can be marked complete.
