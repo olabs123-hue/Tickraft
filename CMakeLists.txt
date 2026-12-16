@@ -158,3 +158,8 @@ add_test(NAME subscriber_fanout_benchmark_smoke
          COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/scripts/benchmark_subscribers.py
                  $<TARGET_FILE:tickraft_auto_node> --subscribers 1 2 --events 5 --interval-ms 40)
 set_tests_properties(subscriber_fanout_benchmark_smoke PROPERTIES TIMEOUT 90)
+
+add_test(NAME subscriber_eight_client_closed_loop_smoke
+         COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/scripts/benchmark_subscribers.py
+                 $<TARGET_FILE:tickraft_auto_node> --subscribers 8 --events 12 --interval-ms 0)
+set_tests_properties(subscriber_eight_client_closed_loop_smoke PROPERTIES TIMEOUT 75)
