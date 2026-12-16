@@ -90,6 +90,10 @@ def validate_offered(data):
         timing(item["scheduler_release_delay_ms"], "scheduler delay")
         timing(item["submit_start_to_receive_ms"], "submit-to-delivery")
         latency = item["submit_start_to_receive_ms"]
+        require(latency.get("sample_count") == entries * subscribers,
+                "observed latency sample count mismatch")
+        require(latency.get("percentile_method") == "linear_interpolation_n_minus_1",
+                "unknown observed percentile estimator")
         if "p99_sample" in latency:
             positive(latency["p99_sample"], "submit-to-delivery p99", allow_zero=True)
             require(latency["p95_sample"] <= latency["p99_sample"] <= latency["maximum"],
