@@ -15,6 +15,7 @@ from concurrent.futures import ThreadPoolExecutor
 import json
 from pathlib import Path
 import socket
+import struct
 import statistics
 import subprocess
 import sys
@@ -123,7 +124,7 @@ def trial(executable, subscribers_count, rate, events, workers, scenario):
                 attempts_per_request.append(attempts)
                 if index in submitted_by_index:
                     raise AssertionError(f"duplicate committed Raft index {index}")
-                submitted_by_index[index]=(payloads[n],started)
+                submitted_by_index[index]=(payloads[n],started,n)
                 committed_finish.append(completed)
                 delays.append((started-scheduled[n])/1e6)
             expected=set(range(1,events+1))
@@ -135,7 +136,7 @@ def trial(executable, subscribers_count, rate, events, workers, scenario):
                 if set(observer)!=expected:
                     raise AssertionError("subscriber missing expected records")
                 for index,(payload,received_at) in observer.items():
-                    expected_payload,started=submitted_by_index[index]
+                    expected_payload,started,_=submitted_by_index[index]
                     if payload!=expected_payload or received_at<started:
                         raise AssertionError(f"wrong/early subscriber payload {index}")
                     durations.append((received_at-started)/1e6)
@@ -143,7 +144,13 @@ def trial(executable, subscribers_count, rate, events, workers, scenario):
             histories=assert_equal_committed_histories(
                 [folder/f"node{node}.state" for node in range(3)],
                 minimum_entries=events)
-            expected_log=[submitted_by_index[n][0] for n in range(1,events+1)]
+            def envelope(sequence, payload):
+                request_id=f"tickraft-benchmark:{scenario}:{sequence}".encode("ascii")
+                return (b"TID2"+bytes([len(request_id)])+
+                        struct.pack(">I",len(payload))+request_id+payload)
+            expected_log=[
+                envelope(submitted_by_index[index][2],submitted_by_index[index][0])
+                for index in range(1,events+1)]
             if len(histories)!=events or [entry[1] for entry in histories]!=expected_log:
                 raise AssertionError("committed histories diverged from scheduled submissions")
             submitted_span=max(1,max(committed_finish)-min(start for _,_,start,_,_ in results))/1e9
