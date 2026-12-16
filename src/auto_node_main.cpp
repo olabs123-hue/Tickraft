@@ -4,6 +4,7 @@
 #include "tickraft/partition_fault.hpp"
 #include "tickraft/network_replica.hpp"
 #include "tickraft/raft_rpc.hpp"
+#include "tickraft/subscriber.hpp"
 #include "tickraft/transport.hpp"
 #include <array>
 #include <chrono>
@@ -139,6 +140,18 @@ int main(int argc,char** argv){
      }
      response=tickraft::ClientResult{replica.term(),original_index,committed};
      if(!campaign.leader())deadline=Clock::now()+election_timeout.next();
+    }else if(const auto* page=std::get_if<tickraft::SubscriberReadRequest>(&rpc)){
+     // A follower may lag or report a stale prefix. Read pages only from
+     // the elected leader; other nodes return an explicit resync signal.
+     if(!campaign.leader()){
+      tickraft::SubscriberReadResponse unavailable;
+      unavailable.committed_through=replica.commit_index();
+      unavailable.resync_required=true;
+      response=std::move(unavailable);
+     }else{
+      response=tickraft::read_committed_page(
+       replica.entries(),replica.commit_index(),page->after_index,page->max_records);
+     }
     }else if(std::holds_alternative<tickraft::StatusRequest>(rpc)){
      tickraft::StatusResponse status;
      status.term=replica.term();status.commit_index=replica.commit_index();
