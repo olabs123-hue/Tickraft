@@ -40,7 +40,7 @@ int main(int argc,char** argv){
   CHECK(campaign.leader());
   CHECK(campaign.heartbeat());
   CHECK(campaign.propose("tick-one"));
-  CHECK(campaign.propose(std::string("binary\\0payload",14)));
+  CHECK(campaign.propose(std::string("binary\0payload",14)));
   CHECK(self.commit_index()==2);
   CHECK(self.term()==1&&self.voted_for()==0);
   {
