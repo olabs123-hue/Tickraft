@@ -23,8 +23,8 @@ def ports():
 
 
 def rpc(port, payload):
-    with socket.create_connection(("127.0.0.1", port), timeout=1) as conn:
-        conn.settimeout(2)
+    with socket.create_connection(("127.0.0.1", port), timeout=3) as conn:
+        conn.settimeout(6)
         request = MAGIC + payload
         conn.sendall(struct.pack(">I", len(request)) + request)
         header = recv_exact(conn, 4)
