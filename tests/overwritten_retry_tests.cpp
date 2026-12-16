@@ -41,6 +41,13 @@ int main(int argc,char** argv){
    CHECK(original.append_as_leader(0,identified_entry("retry-id",payload))==1);
    CHECK(original.commit_index()==0);
   }
+  // Peers observed term 1 but never received the uncommitted entry.
+  // Their next election must be in term 2, not a competing term 1.
+  {
+   PersistentRaftReplica peer1(states[1]),peer2(states[2]);
+   CHECK(peer1.on_vote(VoteRequest{1,0,0,0}).granted);
+   CHECK(peer2.on_vote(VoteRequest{1,0,0,0}).granted);
+  }
   // A new leader is elected by the other two empty replicas.
   Child follower(argv[1],ports[2],states[2]);
   std::this_thread::sleep_for(std::chrono::milliseconds(160));
