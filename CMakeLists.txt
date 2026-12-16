@@ -64,3 +64,7 @@ find_package(Python3 COMPONENTS Interpreter REQUIRED)
 add_test(NAME automatic_leader_failover
          COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/auto_cluster_test.py $<TARGET_FILE:tickraft_auto_node>)
 set_tests_properties(automatic_leader_failover PROPERTIES TIMEOUT 30)
+
+add_test(NAME client_commit_survives_failover
+         COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/client_failover_test.py $<TARGET_FILE:tickraft_auto_node>)
+set_tests_properties(client_commit_survives_failover PROPERTIES TIMEOUT 40)
