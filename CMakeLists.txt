@@ -90,3 +90,7 @@ add_test(NAME deterministic_packet_drop_tests COMMAND tickraft_packet_drop_tests
 add_test(NAME quorum_commit_with_packet_loss
          COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/packet_drop_test.py $<TARGET_FILE:tickraft_auto_node>)
 set_tests_properties(quorum_commit_with_packet_loss PROPERTIES TIMEOUT 45)
+
+add_test(NAME concurrent_client_committed_history
+         COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/concurrent_clients_test.py $<TARGET_FILE:tickraft_auto_node>)
+set_tests_properties(concurrent_client_committed_history PROPERTIES TIMEOUT 55)
