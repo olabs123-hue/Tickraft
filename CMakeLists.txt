@@ -73,3 +73,7 @@ add_executable(tickraft_election_timer_tests tests/election_timer_tests.cpp)
 target_link_libraries(tickraft_election_timer_tests PRIVATE tickraft)
 target_compile_options(tickraft_election_timer_tests PRIVATE -Wall -Wextra -Wpedantic -Werror)
 add_test(NAME randomized_election_timer_tests COMMAND tickraft_election_timer_tests)
+
+add_test(NAME repeated_network_failover_trials
+         COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/repeated_failover_test.py $<TARGET_FILE:tickraft_auto_node>)
+set_tests_properties(repeated_network_failover_trials PROPERTIES TIMEOUT 90)
