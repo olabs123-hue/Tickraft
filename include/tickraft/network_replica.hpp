@@ -10,6 +10,8 @@ public:
  explicit PersistentRaftReplica(std::string path, std::uint64_t cluster_size=3);
  // Persist an election term and self-vote before sending any RPCs.
  VoteRequest begin_election(std::uint64_t own_id);
+ // Step down durably if a peer advertises a higher term.
+ void observe_term(std::uint64_t term);
  // Stage an entry locally after a successful external quorum election.
  // These calls do not establish leadership or quorum by themselves.
  std::uint64_t append_as_leader(std::uint64_t own_id, const std::string& data);
