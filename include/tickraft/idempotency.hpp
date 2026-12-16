@@ -34,6 +34,17 @@ inline bool decode_identified_entry(const std::string& data,std::string& id,
  payload=data.substr(9+id_len,len);
  return true;
 }
+// Identified envelopes and term barriers occupy a reserved internal namespace.
+// Anonymous client submissions must not create these bytes directly.
+inline const std::string& internal_term_barrier(){
+ static const std::string barrier=std::string("\0TRB2:term-barrier",18);
+ return barrier;
+}
+inline bool reserved_internal_payload(const std::string& data){
+ if(data==internal_term_barrier())return true;
+ std::string id,payload;
+ return decode_identified_entry(data,id,payload);
+}
 struct RequestMatch {
  std::uint64_t index=0;
  bool same_payload=false;
