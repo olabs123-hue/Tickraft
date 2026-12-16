@@ -25,17 +25,42 @@ from benchmark_subscribers import (
     ROOT, open_subscriber, percentile, read_all, recv_page, stop_processes,
 )
 sys.path.insert(0,str(ROOT/"tests"))
-from client_failover_test import ports, submit, wait_for_stable_leader
+from client_failover_test import ports, status, wait_for_stable_leader
+from idempotency_failover_test import submit_id
 from replica_state_checks import assert_equal_committed_histories
 
 
-def one_submission(port, payload, number):
+def one_submission(node_ports, preferred_leader, payload, number, request_id):
+    """Bounded retry of identical durable request ID after ambiguous rejection.
+
+    The measured interval begins before the first attempt; retries count toward
+    submit-to-subscriber latency, not silently removed from measurements.
+    """
     started=time.monotonic_ns()
-    ok,_,index=submit(port,payload)
-    completed=time.monotonic_ns()
-    if not ok or index<=0:
-        raise AssertionError(f"submission {number} failed to commit")
-    return number,index,started,completed
+    deadline=time.monotonic()+12
+    attempts=0
+    last_error="no response"
+    while time.monotonic()<deadline:
+        candidate=preferred_leader
+        if attempts:
+            for port in node_ports:
+                try:
+                    if status(port)["leader"]:
+                        candidate=port
+                        break
+                except (OSError,RuntimeError,AssertionError,TimeoutError):
+                    continue
+        attempts+=1
+        try:
+            ok,_,index=submit_id(candidate,request_id,payload)
+            if ok and index>0:
+                return number,index,started,time.monotonic_ns(),attempts
+            last_error=f"not committed index={index}"
+        except (OSError,RuntimeError,AssertionError,TimeoutError) as error:
+            last_error=type(error).__name__
+        time.sleep(.035)
+    raise AssertionError(
+        f"submission {number} did not commit after {attempts} attempts: {last_error}")
 
 
 def trial(executable, subscribers_count, rate, events, workers, scenario):
@@ -86,13 +111,16 @@ def trial(executable, subscribers_count, rate, events, workers, scenario):
                         if remaining>0:
                             time.sleep(remaining)
                         pending.append(submitters.submit(
-                            one_submission,node_ports[leader],payload,n))
+                            one_submission,node_ports,node_ports[leader],
+                            payload,n,f"tickraft-benchmark:{scenario}:{n}"))
                     results=[future.result(timeout=25) for future in pending]
                 received=[future.result(timeout=25) for future in read_futures]
             submitted_by_index={}
             committed_finish=[]
             delays=[]
-            for n,index,started,completed in results:
+            attempts_per_request=[]
+            for n,index,started,completed,attempts in results:
+                attempts_per_request.append(attempts)
                 if index in submitted_by_index:
                     raise AssertionError(f"duplicate committed Raft index {index}")
                 submitted_by_index[index]=(payloads[n],started)
@@ -118,12 +146,14 @@ def trial(executable, subscribers_count, rate, events, workers, scenario):
             expected_log=[submitted_by_index[n][0] for n in range(1,events+1)]
             if len(histories)!=events or [entry[1] for entry in histories]!=expected_log:
                 raise AssertionError("committed histories diverged from scheduled submissions")
-            submitted_span=max(1,max(committed_finish)-min(start for _,_,start,_ in results))/1e9
-            delivered_span=max(1,last_received-min(start for _,_,start,_ in results))/1e9
+            submitted_span=max(1,max(committed_finish)-min(start for _,_,start,_,_ in results))/1e9
+            delivered_span=max(1,last_received-min(start for _,_,start,_,_ in results))/1e9
             return {
                 "subscribers":subscribers_count,
                 "target_offered_rate_events_per_s":rate,
                 "submission_workers":workers,
+                "total_submit_attempts":sum(attempts_per_request),
+                "requests_retried":sum(x>1 for x in attempts_per_request),
                 "unique_committed_entries":events,
                 "fanout_copies_received":events*subscribers_count,
                 "achieved_commit_rate_events_per_s":round(events/submitted_span,3),
@@ -175,7 +205,7 @@ def main():
                   f"copies={outcome['fanout_copies_received']}",flush=True)
     report={
         "method":"absolute monotonic-clock scheduled submission release; "
-                 "multiple client workers; three local C++ Raft processes; "
+                  "multiple client workers; idempotent retry of ambiguous failures; three local C++ Raft processes; "
                  "separate asyncio subscriber gateway",
         "caveat":"This is a client-side scheduled offered-load experiment, "
                  "not a guaranteed independent network arrival process; "
