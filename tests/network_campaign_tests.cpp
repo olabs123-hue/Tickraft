@@ -39,7 +39,33 @@ int main(int argc,char** argv){
   CHECK(campaign.elect());
   CHECK(campaign.leader());
   CHECK(campaign.heartbeat());
+  CHECK(campaign.propose("tick-one"));
+  CHECK(campaign.propose(std::string("binary\\0payload",14)));
+  CHECK(self.commit_index()==2);
   CHECK(self.term()==1&&self.voted_for()==0);
+  {
+   PersistentRaftReplica first(files[1]), second(files[2]);
+   CHECK(first.commit_index()==2&&second.commit_index()==2);
+   CHECK(first.entries()==self.entries()&&second.entries()==self.entries());
+  }
+  // Lose one replica, keep a 2/3 majority, then bring the lagging peer back.
+  CHECK(::kill(follower2.pid,SIGTERM)==0);
+  int stopped=0;CHECK(::waitpid(follower2.pid,&stopped,0)==follower2.pid);
+  follower2.pid=-1;
+  CHECK(campaign.propose("during-peer-outage"));
+  CHECK(self.commit_index()==3);
+  {
+   PersistentRaftReplica offline(files[2]);
+   CHECK(offline.commit_index()==2);
+  }
+  {
+   Child recovered(argv[1],ports[2],files[2]);
+   std::this_thread::sleep_for(std::chrono::milliseconds(150));
+   CHECK(campaign.heartbeat());
+   PersistentRaftReplica follower(files[2]);
+   CHECK(follower.entries()==self.entries());
+   CHECK(follower.commit_index()==3);
+  }
   // A candidate with a different state file has no reachable followers.
   const std::string isolated=make_state_path();
   PersistentRaftReplica other(isolated);
@@ -47,7 +73,7 @@ int main(int argc,char** argv){
   CHECK(!unavailable.elect());
   CHECK(!unavailable.leader());
   ::unlink(isolated.c_str());::unlink((isolated+".tmp").c_str());
-  std::cout<<"PASS cross-process majority vote and heartbeat; minority election rejected\n";
+  std::cout<<"PASS cross-process election, quorum commit, offline follower catch-up and minority rejection\n";
  }catch(const std::exception& e){
   std::cerr<<"FAIL "<<e.what()<<'\n';
   for(const auto& f:files){::unlink(f.c_str());::unlink((f+".tmp").c_str());}
