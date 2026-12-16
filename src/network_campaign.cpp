@@ -21,6 +21,7 @@ NetworkCampaign::NetworkCampaign(PersistentRaftReplica& self,std::uint64_t id,
 }
 WireRaftRpc NetworkCampaign::exchange(std::size_t peer,const WireRaftRpc& message){
  if(blocked_peer(id_,peer))throw std::runtime_error("injected peer partition");
+ if(drop_peer(id_,peer))throw std::runtime_error("injected peer RPC loss");
  delay_peer(id_,peer);
  Socket sock(connect_loopback(ports_.at(peer)));
  timeval timeout{};timeout.tv_sec=1;
