@@ -116,7 +116,16 @@ def main(exe):
             committed2, _, index2 = submit(cluster_ports[replacement], b"after-failover")
             assert committed2 and index2 == 2, "new leader failed to commit subsequent entry"
             wait_for_committed(cluster_ports, remaining, 2, b"after-failover")
-            print("PASS client entry survives leader termination and new leader can commit", flush=True)
+            # Restart the original leader from the same durable state file;
+            # it must catch up from the new leader without losing committed data.
+            cmd = [exe, str(leader), *map(str, cluster_ports),
+                   os.path.join(directory, f"node{leader}.state")]
+            children[leader] = subprocess.Popen(cmd, stdout=subprocess.DEVNULL,
+                                                stderr=subprocess.DEVNULL)
+            wait_for_committed(cluster_ports, set(children), 2, b"after-failover")
+            states = [status(port) for port in cluster_ports]
+            assert all(s["commit"] == 2 and s["count"] == 2 for s in states)
+            print("PASS failover commit and original-leader restart/catch-up", flush=True)
         finally:
             for p in children.values():
                 if p.poll() is None:
