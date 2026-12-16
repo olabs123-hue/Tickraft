@@ -25,6 +25,7 @@ def summarize(rows):
     field_names={
         "commit_events_per_s": lambda r:r["achieved_commit_rate_events_per_s"],
         "delivery_p95_sample_ms":lambda r:r["submit_start_to_receive_ms"]["p95_sample"],
+        "delivery_p99_sample_ms":lambda r:r["submit_start_to_receive_ms"]["p99_sample"],
         "delivery_max_ms":lambda r:r["submit_start_to_receive_ms"]["maximum"],
         "scheduler_delay_max_ms":lambda r:r["scheduler_release_delay_ms"]["maximum"],
     }
