@@ -306,3 +306,15 @@ Across these four configurations, scheduler-release delay was recorded separatel
 | Per-subscriber ordered delivery and durable log verification | Passed | Passed |
 
 The same 40-event short-run design applies to both conditions. These figures are measured outcomes in a single GitHub Actions runner experiment, not claims that the cluster supports sustained 120 events/s or a formal p95 SLA. No maximum throughput, overload threshold, or saturation knee has yet been established.
+
+### Extended eight-subscriber load validation (pending CI measurement)
+
+The GitHub Actions workflow additionally runs an extended sample of **200 unique events per scenario** at target rates of 60 and 120 events/s, with eight submit workers and eight persistent subscribers. It validates all **1,600 expected subscriber copies** per scenario, strictly ordered subscriber log indexes, payload identity and the three replicas' durable committed-log histories. The JSON evidence is uploaded as `tickraft-subscriber-extended-load`.
+
+```sh
+python3 scripts/benchmark_offered_load.py ./build/tickraft_auto_node \
+  --subscribers 8 --rates 60 120 --events 200 --workers 8 \
+  --output build/offered-load-extended.json
+```
+
+This is a larger bounded sample (approximately seconds of scheduled traffic per rate), not a long-running soak test, a capacity knee or steady-state SLA verification. The extended experiment's numbers must not be presented as achieved until the corresponding CI run completes successfully.
