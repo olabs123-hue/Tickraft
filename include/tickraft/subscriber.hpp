@@ -54,6 +54,35 @@ inline SubscriberSnapshot committed_snapshot(const std::vector<RpcEntry>& entrie
  return snapshot;
 }
 
+// Bounded read-only TCP page over the currently committed log prefix.
+// This is a polling API; it does not maintain a long-lived client socket.
+// A page always advances its cursor across internal barrier records.
+inline SubscriberReadResponse read_committed_page(
+ const std::vector<RpcEntry>& entries,std::uint64_t committed,
+ std::uint64_t after,std::uint32_t max_records){
+ if(committed>entries.size())throw std::out_of_range("invalid committed prefix");
+ if(max_records==0||max_records>32)throw std::invalid_argument("invalid page capacity");
+ SubscriberReadResponse page;
+ page.committed_through=committed;
+ page.next_index=after<=committed?after:0;
+ if(after>committed){page.resync_required=true;return page;}
+ std::size_t bytes=0;
+ for(std::uint64_t index=after+1;index<=committed;++index){
+  SubscriberDelta record;
+  if(!subscriber_record(entries[static_cast<std::size_t>(index-1)],index,record)){
+   page.next_index=index;
+   continue;
+  }
+  // Keep encoded response well below the 1MiB transport limit.
+  if(page.records.size()==max_records||bytes+record.payload.size()+20>512*1024)
+   break;
+  bytes+=record.payload.size()+20;
+  page.records.push_back({record.log_index,record.term,std::move(record.payload)});
+  page.next_index=index;
+ }
+ return page;
+}
+
 // One subscriber's bounded delta queue. A slow consumer is never allowed to
 // silently skip updates: once capacity is exceeded it must request a snapshot.
 class SubscriberQueue {
