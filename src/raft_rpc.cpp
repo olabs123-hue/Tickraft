@@ -38,6 +38,18 @@ std::string encode_raft_rpc(const WireRaftRpc& msg){
     put64(out,entry.term);put32(out,static_cast<std::uint32_t>(entry.data.size()));out+=entry.data;
    }
   }else if constexpr(std::is_same_v<T,AppendResponse>){put8(out,4);put64(out,m.term);put64(out,m.match_index);put8(out,m.success?1:0);}
+  else if constexpr(std::is_same_v<T,ClientSubmit>){
+   if(m.data.size()>kMaxEntryLength)throw std::length_error("client entry too large");
+   put8(out,5);put32(out,static_cast<std::uint32_t>(m.data.size()));out+=m.data;
+  }else if constexpr(std::is_same_v<T,ClientResult>){
+   put8(out,6);put64(out,m.term);put64(out,m.commit_index);put8(out,m.committed?1:0);
+  }else if constexpr(std::is_same_v<T,StatusRequest>){put8(out,7);}
+  else if constexpr(std::is_same_v<T,StatusResponse>){
+   if(m.last_committed_data.size()>kMaxEntryLength)throw std::length_error("status entry too large");
+   put8(out,8);put64(out,m.term);put64(out,m.commit_index);put64(out,m.entry_count);
+   put64(out,m.last_committed_term);put8(out,m.leader?1:0);
+   put32(out,static_cast<std::uint32_t>(m.last_committed_data.size()));out+=m.last_committed_data;
+  }
  },msg);
  if(out.size()>kMaxTcpFrame)throw std::length_error("Raft RPC exceeds TCP frame cap");
  return out;
@@ -55,6 +67,14 @@ WireRaftRpc decode_raft_rpc(const std::string& bytes){
   for(std::uint32_t i=0;i<count;++i){auto term=r.u64();auto len=r.u32();if(len>kMaxEntryLength)throw std::runtime_error("Raft entry too large");v.entries.push_back({term,r.bytes(len)});}
   r.finish();return v;}
  case 4:{AppendResponse v;v.term=r.u64();v.match_index=r.u64();auto b=r.u8();if(b>1)throw std::runtime_error("invalid append boolean");v.success=b!=0;r.finish();return v;}
+ case 5:{ClientSubmit v;auto len=r.u32();if(len>kMaxEntryLength)throw std::runtime_error("client entry too large");v.data=r.bytes(len);r.finish();return v;}
+ case 6:{ClientResult v;v.term=r.u64();v.commit_index=r.u64();auto b=r.u8();if(b>1)throw std::runtime_error("invalid result bool");v.committed=b!=0;r.finish();return v;}
+ case 7:{r.finish();return StatusRequest{};}
+ case 8:{StatusResponse v;v.term=r.u64();v.commit_index=r.u64();v.entry_count=r.u64();v.last_committed_term=r.u64();
+  auto b=r.u8();if(b>1)throw std::runtime_error("invalid leader bool");v.leader=b!=0;
+  auto len=r.u32();if(len>kMaxEntryLength)throw std::runtime_error("status entry too large");v.last_committed_data=r.bytes(len);
+  if(v.commit_index>v.entry_count)throw std::runtime_error("invalid status indexes");
+  r.finish();return v;}
  default:throw std::runtime_error("unknown Raft RPC type");
  }
 }
