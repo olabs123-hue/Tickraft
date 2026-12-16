@@ -47,7 +47,16 @@ def main(executable):
                 processes[i] = subprocess.Popen(
                     cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
             leader = wait_for_stable_leader(assigned, {0, 1, 2})
-            payload = b"request\x00with-binary"
+            # A legacy anonymous request must not forge the durable ID envelope.
+            forged = b"TID2" + bytes([7]) + struct.pack(">I", 4) + b"fake-id" + b"data"
+            raw = rpc(assigned[leader], bytes([5]) + struct.pack(">I", len(forged)) + forged)
+            assert len(raw) == 18 and raw[0] == 6 and raw[17] == 0
+            assert status(assigned[leader])["count"] == 0
+            marker = bytes([0]) + b"TRB2:term-barrier"
+            raw = rpc(assigned[leader], bytes([5]) + struct.pack(">I", len(marker)) + marker)
+            assert len(raw) == 18 and raw[17] == 0
+            assert status(assigned[leader])["count"] == 0
+            payload = b"request\\x00with-binary"
             ok, _, index = submit_id(assigned[leader], "clientA:seq-1", payload)
             assert ok and index == 1
             wait_for_commit(assigned, 1)
