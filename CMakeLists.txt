@@ -131,3 +131,12 @@ add_executable(tickraft_subscriber_tests tests/subscriber_tests.cpp)
 target_link_libraries(tickraft_subscriber_tests PRIVATE tickraft)
 target_compile_options(tickraft_subscriber_tests PRIVATE -Wall -Wextra -Wpedantic -Werror)
 add_test(NAME subscriber_snapshot_delta_resync COMMAND tickraft_subscriber_tests)
+
+add_executable(tickraft_subscriber_rpc_tests tests/subscriber_rpc_tests.cpp)
+target_link_libraries(tickraft_subscriber_rpc_tests PRIVATE tickraft)
+target_compile_options(tickraft_subscriber_rpc_tests PRIVATE -Wall -Wextra -Wpedantic -Werror)
+add_test(NAME subscriber_page_rpc_tests COMMAND tickraft_subscriber_rpc_tests)
+
+add_test(NAME subscriber_three_node_tcp_pages
+         COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/subscriber_network_test.py $<TARGET_FILE:tickraft_auto_node>)
+set_tests_properties(subscriber_three_node_tcp_pages PROPERTIES TIMEOUT 65)
