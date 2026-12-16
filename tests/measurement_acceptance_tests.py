@@ -24,6 +24,7 @@ def valid_fixture():
         "all_subscribers_in_order":True,"durable_history_verified":True,
         "observed_delivery_rate_events_per_s":7.0,
         "submit_to_receive_ms":summary}]}
+    offered_summary={**summary,"p99_sample":3.5}
     offered={"cases":[{
         "unique_committed_entries":3,"subscribers":2,
         "fanout_copies_received":6,
@@ -32,7 +33,7 @@ def valid_fixture():
         "achieved_commit_rate_events_per_s":5.0,
         "observed_delivery_rate_copies_per_s":9.0,
         "scheduler_release_delay_ms":summary,
-        "submit_start_to_receive_ms":summary}]}
+        "submit_start_to_receive_ms":offered_summary}]}
     return failover,fanout,offered
 
 
@@ -58,6 +59,17 @@ def main():
             assert "missing/extra" in str(error)
         else:
             raise AssertionError("missing delivery was incorrectly accepted")
+        # Reject a tail quantile that falls below the reported p95.
+        data["cases"][0]["fanout_copies_received"]=6
+        data["cases"][0]["submit_start_to_receive_ms"]["p99_sample"]=2.5
+        path.write_text(json.dumps(data))
+        try:
+            collect(folder)
+        except ValueError as error:
+            assert "p99" in str(error)
+        else:
+            raise AssertionError("invalid p99 summary was accepted")
+        data["cases"][0]["submit_start_to_receive_ms"]["p99_sample"]=3.5
         data["cases"][0]["fanout_copies_received"]=6
         data["cases"][0]["ordered_delivery_and_durable_replicated_history"]=False
         path.write_text(json.dumps(data))
