@@ -123,10 +123,19 @@ std::pair<bool,std::uint64_t> NetworkCampaign::propose_identified(
  }
  // Raft forbids directly committing an older-term entry, even when it
  // has been replicated to a majority. It needs a current-term commit first.
- if(self_.entries().at(static_cast<std::size_t>(index-1)).term!=self_.term())
-  return {false,index};
+ std::uint64_t commit_target=index;
+ if(self_.entries().at(static_cast<std::size_t>(index-1)).term!=self_.term()){
+  // Committing a previous-term entry directly is forbidden. Replicate a
+  // current-term barrier so prior entries become committed with that barrier.
+  // This reserved internal marker is not a user-visible market-data event.
+  static const std::string barrier=std::string("\\0TRB2:term-barrier",18);
+  const auto& log=self_.entries();
+  if(!log.empty()&&log.back().term==self_.term()&&log.back().data==barrier)
+   commit_target=static_cast<std::uint64_t>(log.size());
+  else commit_target=self_.append_as_leader(id_,barrier);
+ }
  if(!heartbeat()||!leader())return {false,index};
- self_.commit_through(index);
+ self_.commit_through(commit_target);
  heartbeat();
  return {true,index};
 }
