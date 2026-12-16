@@ -128,7 +128,7 @@ std::pair<bool,std::uint64_t> NetworkCampaign::propose_identified(
   // Committing a previous-term entry directly is forbidden. Replicate a
   // current-term barrier so prior entries become committed with that barrier.
   // This reserved internal marker is not a user-visible market-data event.
-  static const std::string barrier=std::string("\\0TRB2:term-barrier",18);
+  static const std::string barrier=std::string("\0TRB2:term-barrier",18);
   const auto& log=self_.entries();
   if(!log.empty()&&log.back().term==self_.term()&&log.back().data==barrier)
    commit_target=static_cast<std::uint64_t>(log.size());
