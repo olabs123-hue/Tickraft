@@ -54,12 +54,15 @@ def main(executable):
                 if time.monotonic() > deadline:
                     raise AssertionError(f"healthy probe never converged: {healthy}")
                 time.sleep(.15)
+            assert healthy["gateway_tcp_reachable"] is True
+            assert healthy["gateway_subscription_healthy"] is True
             assert healthy["nodes_reachable"] == 3
             assert healthy["leader_claims"] == [leader]
             processes["gateway"].terminate()
             processes["gateway"].wait(timeout=3)
             exitcode, outage = execute_probe(assigned, gateway_port)
             assert exitcode == 2 and "STREAM_GATEWAY_UNREACHABLE" in outage["alerts"]
+            assert outage["gateway_subscription_healthy"] is None
             follower = next(node for node in range(3) if node != leader)
             processes[follower].terminate()
             processes[follower].wait(timeout=3)
