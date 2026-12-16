@@ -45,23 +45,63 @@ bool NetworkCampaign::elect(){
  leader_=votes>ports_.size()/2;
  return leader_;
 }
-bool NetworkCampaign::heartbeat(){
+// Bring a follower to the leader's complete log prefix using bounded one-entry
+// AppendEntries RPCs. An unsuccessful reply causes a backward search.
+// This is deliberately synchronous, with no long-lived nextIndex state.
+bool NetworkCampaign::synchronize_peer(std::size_t peer){
  if(!leader())return false;
  const auto& log=self_.entries();
- AppendRequest message;
- message.term=term_;message.leader_id=id_;
- message.prev_log_index=log.size();
- message.prev_log_term=log.empty()?0:log.back().term;
- message.leader_commit=self_.commit_index();
+ std::size_t next=log.size()+1;
+ // At most one backtrack per index plus one send per entry and commit update.
+ for(std::size_t attempts=0;attempts<2*log.size()+3;++attempts){
+  if(!leader())return false;
+  const std::size_t preceding=next-1;
+  AppendRequest request;
+  request.term=term_;
+  request.leader_id=id_;
+  request.prev_log_index=preceding;
+  request.prev_log_term=preceding?log[preceding-1].term:0;
+  request.leader_commit=self_.commit_index();
+  if(next<=log.size())request.entries.push_back(log[next-1]);
+  const auto reply=std::get<AppendResponse>(exchange(peer,request));
+  if(reply.term>term_){
+   self_.observe_term(reply.term);
+   leader_=false;
+   return false;
+  }
+  if(reply.term!=term_)return false;
+  if(!reply.success){
+   if(next==1)return false;
+   // A follower's match_index can shorten the search, but never advance it.
+   next=std::min(next-1,static_cast<std::size_t>(reply.match_index)+1);
+   continue;
+  }
+  if(next>log.size())return true;
+  ++next;
+ }
+ return false;
+}
+bool NetworkCampaign::heartbeat(){
+ if(!leader())return false;
  std::size_t acknowledgments=1;
  for(std::size_t peer=0;peer<ports_.size();++peer){
   if(peer==id_)continue;
   try{
-   const auto response=std::get<AppendResponse>(exchange(peer,message));
-   if(response.term>term_){self_.observe_term(response.term);leader_=false;return false;}
-   if(response.term==term_&&response.success)++acknowledgments;
-  }catch(const std::exception&){/* an offline peer is not an acknowledgment */}
+   if(synchronize_peer(peer))++acknowledgments;
+  }catch(const std::exception&){/* unreachable peers cannot acknowledge */}
+  if(!leader())return false;
  }
  return acknowledgments>ports_.size()/2;
+}
+bool NetworkCampaign::propose(const std::string& data){
+ if(!leader())return false;
+ const auto index=self_.append_as_leader(id_,data);
+ if(!heartbeat())return false;
+ if(!leader())return false;
+ self_.commit_through(index);
+ // Propagate committed index. A failure to notify one follower does not
+ // invalidate an already durable quorum commit.
+ heartbeat();
+ return true;
 }
 }
