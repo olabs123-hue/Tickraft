@@ -256,3 +256,20 @@ python3 scripts/benchmark_subscribers.py ./build/tickraft_auto_node \
 ```
 
 The report now separates **achieved unique Raft client submissions per second** during the submit phase from **fan-out copies delivered per second** across subscribers. It verifies strictly increasing indexes per consumer, unique payloads and full on-disk log agreement across all three replicas. Zero interval means the benchmark runs successive synchronous submit RPCs as quickly as this client can complete them; it does **not** create an independently controlled input arrival rate or establish peak/sustained capacity. Actual numeric results are recorded only after CI successfully completes.
+
+### Verified four-vs-eight subscriber closed-loop baseline (2026-12-16)
+
+A [successful 31-test GitHub Actions run](https://github.com/olabs123-hue/Tickraft/actions/runs/49848671910) completed the independent 30-entry, zero-inter-submit-delay comparison and archived a JSON report. These are actual GitHub-hosted loopback observations, not target numbers.
+
+| Metric | 4 subscribers | 8 subscribers |
+| --- | ---: | ---: |
+| Submitted unique Raft entries | 30 | 30 |
+| Delivered copies / expected | 120/120 | 240/240 |
+| Median submit-to-complete-receipt | 24.250 ms | 21.613 ms |
+| Within-run sample p95 | 49.594 ms | 35.283 ms |
+| Maximum observed latency | 55.372 ms | 49.648 ms |
+| Achieved unique submission rate | 163.43 entries/s | 163.51 entries/s |
+| Observed fan-out delivery rate | 645.22 copies/s | 1232.67 copies/s |
+| Subscriber order and durable Raft log match | Passed | Passed |
+
+**Measurement caution:** both scenarios used 30 synchronous submissions, with no additional sleep between completed client-submit RPCs. The reported fan-out delivery rate counts multiple copies of the same committed record and cannot be described as market-data ingest throughput. The reported submission rates cover the short submission phase, not steady-state saturation. One run per configuration is insufficient to conclude statistically that eight subscribers reduce latency or to claim an SLO, p99, or sustained throughput. Future studies should use longer runs, independent offered-load generators, larger sample counts and reproducible machine specifications.
