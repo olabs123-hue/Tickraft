@@ -183,3 +183,15 @@ GitHub Actions [run 49839607666](https://github.com/olabs123-hue/Tickraft/action
 When a consumer's queue fills, the queue is cleared and `resync_required()` becomes true. No silently dropped message is presented as valid: the consumer must obtain a fresh committed snapshot and call `reset_from_snapshot(cursor)` before receiving further deltas. Snapshots enforce a maximum record count, failing explicitly if exceeded; pagination/compaction remains for a later milestone. `subscriber_snapshot_delta_resync` verifies ordered snapshots, binary payload preservation, barrier filtering, bounded queues, overflow/resync and cursor correctness.
 
 This is **M6 groundwork only**: it does not yet expose a TCP/WebSocket subscription endpoint, wire snapshot/delta protocol, per-client asynchronous buffers or persistent subscriber cursors. The existing single-threaded Raft prototype is unchanged.
+
+## M6 read-only TCP subscriber pages (feature branch)
+
+The autonomous three-node Raft process now accepts a **bounded, stateless read-only subscriber RPC** on the same loopback TCP port as the existing client API. Wire request type `10` specifies an exclusive Raft log cursor (`after_index`) and maximum record count (1–32). Wire response type `11` supplies `committed_through`, `next_index`, `resync_required` and ordered entries with original Raft indexes, terms and binary payloads. Calling with cursor `0` starts a paginated committed-log snapshot; passing the returned `next_index` on subsequent requests obtains incremental pages. The current node exposes pages **only from an elected leader**; followers return `resync_required`. Clients must rediscover the leader on failover. An out-of-range cursor also requires resync.
+
+```sh
+python3 scripts/tickraft_subscriber.py 19000 --cursor 0 --limit 16 --pages 5
+```
+
+Responses are capped at 32 entries and approximately 512 KiB of data per page to avoid exceeding the 1 MiB transport frame cap. The cursor uses actual Raft log indexes; it advances past internal current-term barriers, which are not exposed to subscribers. Identified-request envelopes are unwrapped and binary payloads preserved. The `subscriber_page_rpc_tests` and `subscriber_three_node_tcp_pages` regressions cover wire compatibility, bounded pagination, follower rejection, binary payloads, incremental reads and resuming after a leader crash.
+
+**Scope:** this is **TCP request/response polling**, not a long-lived push stream. The in-memory `SubscriberQueue` slow-consumer resync model is not yet wired into a persistent per-client network session. The remaining M6 work includes asynchronous per-subscriber connections, explicit backpressure and overflow signaling, and integration of live snapshot-plus-delta push delivery. No throughput or stream-latency performance claims are made.
