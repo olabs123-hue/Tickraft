@@ -43,7 +43,7 @@ def save_checkpoint(path,cursor):
     try:
         with os.fdopen(fd,"w",encoding="utf-8") as handle:
             json.dump({"schema":1,"cursor":cursor},handle)
-            handle.write("\\n")
+            handle.write(chr(10))
             handle.flush()
             os.fsync(handle.fileno())
         os.replace(name,path)
