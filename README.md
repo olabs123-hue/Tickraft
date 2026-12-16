@@ -288,3 +288,21 @@ The first absolute-clock scheduled-arrival experiment completed in [GitHub Actio
 Across these four configurations, scheduler-release delay was recorded separately, with observed maximum values ranging from 0.187 to 0.328 ms. All subscribers received in-order, matching payloads, with the durable history verified on all three replicas. Rates are estimated over finite measurement windows; in particular, 31.3/s at a nominal 30/s reflects the duration of the observed submission window, **not** the scheduler exceeding its requested long-run average.
 
 **Limitations:** only 20 unique requests were used per configuration; these results do not establish saturation, hardware-independent capacity, sustained service levels or statistically supported p99. Python threads and a single CI host contribute scheduling and loopback variability. This open-loop approximation schedules client work at absolute monotonic deadlines, but is not a distributed offered-load appliance.
+
+### Verified 60/s and 120/s scheduled-arrival eight-subscriber baseline (2026-12-16)
+
+[GitHub Actions run 49851474289](https://github.com/olabs123-hue/Tickraft/actions/runs/49851474289) passed all 32 CTests, the existing lower-rate experiments, and both new high-offered-load scenarios. The [uploaded JSON report](https://github.com/olabs123-hue/Tickraft/actions/runs/49851474289/artifacts/17025257097) records:
+
+| Eight subscribers | Nominal 60 unique events/s | Nominal 120 unique events/s |
+| --- | ---: | ---: |
+| Unique committed Raft events | 40 | 40 |
+| Subscriber deliveries / expected | 320/320 | 320/320 |
+| Achieved commit rate | 60.866 events/s | 120.767 events/s |
+| Median submit-start-to-delivery | 20.182 ms | 20.409 ms |
+| Within-run empirical p95 | 30.510 ms | 33.071 ms |
+| Maximum measured latency | 34.009 ms | 34.481 ms |
+| Observed fan-out copy delivery rate | 484.724 copies/s | 897.196 copies/s |
+| Maximum scheduler release delay | 0.281 ms | 0.217 ms |
+| Per-subscriber ordered delivery and durable log verification | Passed | Passed |
+
+The same 40-event short-run design applies to both conditions. These figures are measured outcomes in a single GitHub Actions runner experiment, not claims that the cluster supports sustained 120 events/s or a formal p95 SLA. No maximum throughput, overload threshold, or saturation knee has yet been established.
