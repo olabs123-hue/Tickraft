@@ -31,3 +31,13 @@ jobs:
           name: tickraft-subscriber-fanout
           path: build/subscriber-fanout-report.json
           if-no-files-found: ignore
+      - name: Measure four/eight subscriber closed-loop load
+        run: |
+          python3 scripts/benchmark_subscribers.py ./build/tickraft_auto_node --subscribers 4 8 --events 30 --interval-ms 0 --output build/subscriber-load-report.json
+      - name: Upload higher-load subscriber measurements
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: tickraft-subscriber-load
+          path: build/subscriber-load-report.json
+          if-no-files-found: ignore
