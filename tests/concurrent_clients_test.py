@@ -46,9 +46,8 @@ def main(executable):
                 nodes[i] = subprocess.Popen(
                     args, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
             elected = wait_for_leader(assigned, {0, 1, 2})
-            payloads = [f"client-{i:02d}".encode() + b"\\x00tick" for i in range(CLIENTS)]
-            # Use binary NUL bytes, not the literal backslash escape sequence.
-            payloads = [item.replace(b"\\x00", bytes([0])) for item in payloads]
+            payloads = [f"client-{i:02d}".encode() + bytes([0]) + b"tick"
+                        for i in range(CLIENTS)]
             start = threading.Barrier(CLIENTS + 1)
 
             def worker(payload):
