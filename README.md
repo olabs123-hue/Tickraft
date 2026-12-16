@@ -1,5 +1,7 @@
 # TickRaft
 
+[![C++17 build and tests](https://github.com/olabs123-hue/Tickraft/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/olabs123-hue/Tickraft/actions/workflows/ci.yml)
+
 An **experimental** C++17 sequenced market-data log with three-node loopback TCP Raft replication, persistent binary state, snapshot-plus-delta subscriber delivery, and controlled fault-injection tests.
 
 **Status (16 December 2026): M1–M7 implemented and tested in a scoped local Linux environment; M8 measurement/monitoring tooling is partially implemented. Not production-ready. Consult the [experimental acceptance report](docs/M5_M8_ACCEPTANCE.md), and check [GitHub Actions](https://github.com/olabs123-hue/Tickraft/actions) for the current commit's verification.**
@@ -23,7 +25,7 @@ ctest --test-dir build --output-on-failure
 ./build/tickraft_raft_tests
 ~~~
 
-The development branch currently registers **41 automated CTest tests** in `CMakeLists.txt`, covering C++ unit-style checks and Python-driven integration/regression scenarios. This counts **CTest registrations**, not every individual assertion or test case inside an executable. Run `ctest --test-dir build -N` to inspect the registration list and `ctest --test-dir build --output-on-failure` to execute it. GitHub Actions runs these checks on pushes and pull requests.
+The main branch registers **41 automated CTest tests** in `CMakeLists.txt`, covering C++ unit-style checks and Python-driven integration/regression scenarios. This counts **CTest registrations**, not every individual assertion or test case inside an executable. Run `ctest --test-dir build -N` to inspect the registration list and `ctest --test-dir build --output-on-failure` to execute it. GitHub Actions runs these checks on pushes and pull requests.
 
 No external dependency or GoogleTest installation is required yet; the test executable uses a lightweight assertion harness.
 
