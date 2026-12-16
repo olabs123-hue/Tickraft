@@ -331,13 +331,17 @@ python3 scripts/validate_measurements.py --input-dir build --output build/measur
 
 ### M8 read-only cluster and subscriber-gateway health probe
 
-`scripts/monitor_cluster.py` runs a **one-shot**, loopback-only operational probe against the three Raft node status RPCs and stream gateway's TCP port. Example:
+`scripts/monitor_cluster.py` runs a **one-shot**, loopback-only operational probe against the three Raft node status RPCs and stream gateway's TCP port and initial subscriber-frame handshake. Example:
 
 ```sh
 python3 scripts/monitor_cluster.py --peers 19000 19001 19002 \
   --gateway 19100 --max-lag 2 --output build/cluster-health.json
 ```
 
-Exit status `0` indicates no alerts in the sampled probe; `2` indicates at least one alert. The JSON response includes accessible nodes, reported leader claims, terms, committed indexes, TCP gateway reachability and individual alert codes. Alerts cover `RAFT_QUORUM_UNREACHABLE`, `NO_REPORTED_LEADER`, `MULTIPLE_REPORTED_LEADERS`, `NODE_UNREACHABLE`, `COMMIT_INDEX_LAG` and `STREAM_GATEWAY_UNREACHABLE`.
+Exit status `0` indicates no alerts in the sampled probe; `2` indicates at least one alert. The JSON response includes accessible nodes, reported leader claims, terms, committed indexes, TCP gateway reachability and individual alert codes. Alerts cover `RAFT_QUORUM_UNREACHABLE`, `NO_REPORTED_LEADER`, `MULTIPLE_REPORTED_LEADERS`, `NODE_UNREACHABLE`, `COMMIT_INDEX_LAG` `STREAM_GATEWAY_UNREACHABLE` and `STREAM_GATEWAY_SUBSCRIPTION_FAILED`.
 
-CTest verifies classifications using deterministic fault fixtures (`operational_monitor_alert_classification`) and checks a real local three-node process cluster plus injected gateway/follower termination (`operational_monitor_live_outage_detection`). This **does not automatically schedule probes or send notifications**, and the gateway check verifies only a TCP connection—not successful delivery of a stream record. A single sample can be transient during leader elections, and it cannot replace sustained monitoring, auth, TLS or a full production-readiness audit.
+CTest verifies classifications using deterministic fault fixtures (`operational_monitor_alert_classification`) and checks a real local three-node process cluster plus injected gateway/follower termination (`operational_monitor_live_outage_detection`). This **does not automatically schedule probes or send notifications**, and the gateway check verifies a valid initial snapshot frame but **not** continued delivery of an incremental stream record. A single sample can be transient during leader elections, and it cannot replace sustained monitoring, auth, TLS or a full production-readiness audit.
+
+#### Functional gateway readiness check
+
+The one-shot health probe additionally sends a read-only framed **type-10 subscriber request** with cursor `0` and page limit `1`, and requires a syntactically valid framed **type-11 subscriber response** with a non-regressing cursor and no resync error. A gateway that accepts TCP but returns an invalid or truncated response now produces `STREAM_GATEWAY_SUBSCRIPTION_FAILED`. The JSON includes `gateway_subscription_healthy`; a value of `null` indicates that the TCP gateway was unreachable, so no handshake was attempted. This is a minimal functional readiness check; it is **not a long-lived subscriber delivery test** or a substitute for external monitoring/alert delivery.
