@@ -14,7 +14,9 @@ def sample(rate):
         "fanout_copies_received":20,
         "ordered_delivery_and_durable_replicated_history":True,
         "achieved_commit_rate_events_per_s":rate,
-        "submit_start_to_receive_ms":{"p95_sample":20.0,"p99_sample":24.0,"maximum":25.0},
+        "submit_start_to_receive_ms":{"sample_count":20,
+                                       "percentile_method":"linear_interpolation_n_minus_1",
+                                       "p95_sample":20.0,"p99_sample":24.0,"maximum":25.0},
         "scheduler_release_delay_ms":{"maximum":0.5}
     }
 
