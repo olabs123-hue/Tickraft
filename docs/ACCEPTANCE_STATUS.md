@@ -16,6 +16,10 @@
 
 The extended eight-client experiment measured **60.150** and **119.769** unique commits/s at configured rates of 60 and 120/s, respectively. Client submit-start to subscriber receipt sample p95 was **27.561 ms** and **37.972 ms**, respectively. These are short, single-run observations, **not sustained throughput or an SLA**.
 
+## Automated test-suite scope
+
+The development branch registers **41 CTest tests** in `CMakeLists.txt` (C++ executables and Python-driven integration/regression tests). This number is a count of registered CTest entries, **not** the number of assertions or distinct fault-injection trials, and does not by itself certify every test on the latest commit as passing. Reproduce the registration count with `ctest --test-dir build -N` after CMake configuration and a build; check GitHub Actions for actual execution results.
+
 ## Outstanding before a production-readiness claim
 
 - External deployment, TLS, service identity, authentication/authorization and network access restrictions; tests currently use loopback.
