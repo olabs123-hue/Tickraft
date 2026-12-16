@@ -1,5 +1,56 @@
 # TickRaft
 
-C++17 binary market-data feed and local fsync-backed WAL. Raft leader election, replication and gateway are planned, not yet implemented.
+A **work-in-progress** C++17 experimental sequenced market-data feed, with a planned three-node Raft-replicated log and subscriber gateway.
 
-Source files are being populated from the locally tested M1/M2 project. Use CMake and CTest for verification.
+**Status (December 2026): M1 protocol/feed implemented and tested; M2 local fsync-backed WAL implemented and tested. Raft, TCP cluster, subscriber gateway, distributed fault injection and benchmarks are NOT implemented.**
+
+## Current functionality
+
+- Binary v1 protocol: versioned big-endian header, four message types, uint64 feed sequence, payload length limit, CRC32 and strict decoding.
+- Deterministic seeded synthetic feed generator; feed handler drops duplicates, buffers out-of-order messages, requests missing ranges through a callback and delivers strictly in sequence.
+- Bounded reorder buffer; overflow explicitly requires resync (network replay service not yet available).
+- **Single-node POSIX WAL**: length-prefixed encoded frames, append with fsync, reopening and replay, incomplete *trailing* record truncation and complete-record CRC error detection.
+- Ten standalone C++ test cases integrated with CTest. Linux/Unix environment required for POSIX fsync and ftruncate.
+
+## Build and test
+
+~~~sh
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Debug
+cmake --build build --parallel
+ctest --test-dir build --output-on-failure
+./build/tickraft_tests
+~~~
+
+No external dependency or GoogleTest installation is required yet; the test executable uses a lightweight assertion harness.
+
+## Architecture
+
+~~~text
+synthetic binary feed -> validated/gap-detecting handler -> [Raft cluster: NOT BUILT]
+                                                -> [subscriber gateway: NOT BUILT]
+                                                -> [history/query API: NOT BUILT]
+                       + local fsync WAL (built; single node, no consensus)
+~~~
+
+## Milestones
+
+- [x] **M1:** binary encoder/decoder and CRC32; deterministic generator; gap/duplicate/out-of-order handling with tests.
+- [x] **M2 (local log only):** append-only fsync WAL, restart replay, incomplete-tail recovery tests. Gap replay requests exist as callbacks, but no integrated transport/replay server.
+- [ ] **M3:** Raft leader election in deterministic simulator.
+- [ ] **M4:** Raft replication, commit rule and follower catch-up.
+- [ ] **M5:** 3 separate processes over TCP.
+- [ ] **M6:** snapshot + delta, bounded subscriber queues and slow-consumer resync.
+- [ ] **M7:** cluster kill/partition/drop/reorder fault-injection trials.
+- [ ] **M8:** measured leader failover, loss, end-to-end subscriber p99 and state-hash replay.
+
+## Documentation
+
+- [Protocol and ordering semantics](docs/protocol.md)
+- [Raft not-yet-implemented scope](docs/raft-notes.md)
+- [Benchmark plan, no results yet](docs/benchmarks.md)
+
+## Safety and limitations
+
+Synthetic data only; no real exchange connectivity. The WAL uses local POSIX fsync, but makes no claims about power-loss durability across all filesystems, parent-directory syncing, checksummed WAL headers, concurrent writers, process-crash behavior beyond tested replay, or recovery of fully corrupt records. Multiple processes must **not** write the same WAL file. No distributed consensus guarantee exists. No measurements have been reported yet.
+
+MIT licensed.
