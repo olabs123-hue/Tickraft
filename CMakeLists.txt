@@ -103,3 +103,9 @@ add_executable(tickraft_idempotency_tests tests/idempotency_tests.cpp)
 target_link_libraries(tickraft_idempotency_tests PRIVATE tickraft)
 target_compile_options(tickraft_idempotency_tests PRIVATE -Wall -Wextra -Wpedantic -Werror)
 add_test(NAME identified_log_envelope_tests COMMAND tickraft_idempotency_tests)
+
+add_executable(tickraft_older_term_retry_tests tests/older_term_retry_tests.cpp)
+target_link_libraries(tickraft_older_term_retry_tests PRIVATE tickraft Threads::Threads)
+target_compile_options(tickraft_older_term_retry_tests PRIVATE -Wall -Wextra -Wpedantic -Werror)
+add_test(NAME older_term_identified_retry
+         COMMAND tickraft_older_term_retry_tests $<TARGET_FILE:tickraft_node>)
