@@ -218,3 +218,17 @@ Two new CTest cases strengthen the persistent TCP gateway's negative-path covera
 - `subscriber_slow_tcp_socket_isolation` uses one intentionally **non-reading** TCP consumer, while a second consumer continues reading a burst of large binary records. It verifies that the healthy subscriber receives ordered data and that a stalled write is eventually terminated, freeing the subscription slot. This uses an artificial backend to isolate gateway transport flow control from Raft elections.
 
 An explicit resync frame can only be guaranteed when the receiver is still able to accept writes. If the transport itself is blocked, the gateway enforces a bounded drain timeout and disconnects; **unexpected disconnects must be treated as an unknown delivery state** and the client must resume from its last fully processed cursor, or restart from a snapshot. The gateway currently does not accept downstream acknowledgments, and this test does not establish exactly-once delivery to external consumers.
+
+## M7 paced subscriber fan-out measurements (feature branch)
+
+`scripts/benchmark_subscribers.py` launches a fresh three-process TCP Raft cluster and a separate asyncio subscriber gateway for each configured client count. Every subscriber connects before measurements, consumes the empty initial snapshot, and then receives the same sequence of unique binary payloads. The test submits one event at a time through the elected leader, verifies each commit index, validates that **every subscriber** received exactly one copy of every submitted entry in the tested log-index sequence, and compares all three replicas' on-disk committed histories.
+
+```sh
+python3 scripts/benchmark_subscribers.py ./build/tickraft_auto_node \
+  --subscribers 1 2 4 --events 12 --interval-ms 40 \
+  --output reports/subscriber-fanout.json
+```
+
+The report contains client-observed **submit-start to complete subscriber-frame receipt** median, empirical within-run p95 and maximum, delivered event-copy count, and observed delivery rate. It includes **Raft commit, gateway polling, Python client scheduling and TCP loopback overhead**, not merely gateway transmission latency. Fan-out delivery rate counts every delivered client copy, whereas ingest counts each unique submitted market entry once. The small paced workload is an integration/measurement baseline, not saturation, sustained throughput, a statistically meaningful p99, or a production service-level guarantee.
+
+CTest includes a short one/two-subscriber smoke run (`subscriber_fanout_benchmark_smoke`). GitHub Actions additionally measures 1, 2 and 4 subscribers with 12 entries per scenario and uploads `tickraft-subscriber-fanout` as a JSON artifact. Publish only **actual values from a successful completed run**; higher-load tests with larger samples and independently controlled pacing are still needed.
