@@ -198,3 +198,7 @@ set_tests_properties(subscriber_durable_checkpoint PROPERTIES TIMEOUT 10)
 add_test(NAME scheduled_benchmark_repeatability_summary
          COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/repeatability_summary_tests.py)
 set_tests_properties(scheduled_benchmark_repeatability_summary PROPERTIES TIMEOUT 10)
+
+add_test(NAME subscriber_checkpoint_tcp_resumption
+         COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/subscriber_checkpoint_network_test.py)
+set_tests_properties(subscriber_checkpoint_tcp_resumption PROPERTIES TIMEOUT 12)
