@@ -2,6 +2,7 @@
 #include "tickraft/network_replica.hpp"
 #include <cstdint>
 #include <vector>
+#include <utility>
 namespace tickraft {
 // A manually invoked, synchronous TCP election/heartbeat driver.
 // All peers are loopback endpoints. Not a timer-driven Raft runtime.
@@ -13,6 +14,9 @@ public:
  bool heartbeat();
  // Append locally then replicate; returns true only after majority acknowledgement.
  bool propose(const std::string& data);
+ // Idempotent within retained log history. Result is {committed, original index}.
+ std::pair<bool,std::uint64_t> propose_identified(const std::string& request_id,
+                                                   const std::string& data);
  bool leader()const{return leader_ && term_==self_.term();}
  void step_down()noexcept{leader_=false;}
 private:
