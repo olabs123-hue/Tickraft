@@ -68,3 +68,8 @@ set_tests_properties(automatic_leader_failover PROPERTIES TIMEOUT 30)
 add_test(NAME client_commit_survives_failover
          COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/client_failover_test.py $<TARGET_FILE:tickraft_auto_node>)
 set_tests_properties(client_commit_survives_failover PROPERTIES TIMEOUT 40)
+
+add_executable(tickraft_election_timer_tests tests/election_timer_tests.cpp)
+target_link_libraries(tickraft_election_timer_tests PRIVATE tickraft)
+target_compile_options(tickraft_election_timer_tests PRIVATE -Wall -Wextra -Wpedantic -Werror)
+add_test(NAME randomized_election_timer_tests COMMAND tickraft_election_timer_tests)
