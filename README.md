@@ -1,10 +1,10 @@
 # TickRaft
 
-An **experimental** C++17 sequenced market-data log with three-node loopback TCP Raft replication, persistent binary state, snapshot-plus-delta subscriber delivery, and controlled fault injection on the development branch.
+An **experimental** C++17 sequenced market-data log with three-node loopback TCP Raft replication, persistent binary state, snapshot-plus-delta subscriber delivery, and controlled fault-injection tests.
 
-**Status (16 December 2026, development branch): M1–M7 implemented and exercised in CI within the documented local-test scope; M8 measurement and operational-check tooling is partially implemented, not production-complete. PR #1 remains open and `main` is older. See [acceptance status](docs/ACCEPTANCE_STATUS.md) for verified metrics and limitations.**
+**Status (16 December 2026): M1–M7 implemented and tested in a scoped local Linux environment; M8 measurement/monitoring tooling is partially implemented. Not production-ready. Consult the [experimental acceptance report](docs/M5_M8_ACCEPTANCE.md), and check [GitHub Actions](https://github.com/olabs123-hue/Tickraft/actions) for the current commit's verification.**
 
-## Current functionality (development branch)
+## Current functionality
 
 - Binary CRC32-checked feed protocol, deterministic generator, ordered recovery and fsync-backed local WAL.
 - Three independent loopback TCP processes with autonomous Raft election, quorum commits, durable follower catch-up and committed-history recovery.
@@ -27,7 +27,7 @@ The development branch currently registers **41 automated CTest tests** in `CMak
 
 No external dependency or GoogleTest installation is required yet; the test executable uses a lightweight assertion harness.
 
-## Architecture (development branch)
+## Architecture
 
 ```text
 synthetic feed -> binary protocol + CRC32 validation -> three TCP Raft replicas
@@ -37,9 +37,9 @@ synthetic feed -> binary protocol + CRC32 validation -> three TCP Raft replicas
                                                        -> bounded subscriber sockets
 ```
 
-The M3/M4 in-process models remain in the repository as separate earlier test components. The network runtime is a later, distinct implementation.
+The M3/M4 in-process models remain as earlier test components; the network runtime is a separate later implementation. See the [architecture diagram](docs/ARCHITECTURE.md).
 
-## Milestones — status on `feature/m5-tcp-transport`
+## Milestones — experimentally verified scope
 
 - [x] **M1:** binary codec, CRC32, deterministic feed and gap/duplicate/reorder handling.
 - [x] **M2:** local fsync WAL, restart replay and incomplete-tail recovery.
@@ -58,6 +58,8 @@ See [acceptance status](docs/ACCEPTANCE_STATUS.md) for exactly what the tests es
 - [Raft not-yet-implemented scope](docs/raft-notes.md)
 - [Measured benchmarks and limitations](docs/benchmarks.md)
 - [Acceptance evidence and outstanding work](docs/ACCEPTANCE_STATUS.md)
+- [M5–M8 consolidated experimental acceptance](docs/M5_M8_ACCEPTANCE.md)
+- [Architecture diagram and failure boundaries](docs/ARCHITECTURE.md)
 
 ## Safety and limitations
 
