@@ -81,3 +81,12 @@ set_tests_properties(repeated_network_failover_trials PROPERTIES TIMEOUT 90)
 add_test(NAME raft_partition_healing
          COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/partition_healing_test.py $<TARGET_FILE:tickraft_auto_node>)
 set_tests_properties(raft_partition_healing PROPERTIES TIMEOUT 65)
+
+add_executable(tickraft_packet_drop_tests tests/packet_drop_tests.cpp)
+target_link_libraries(tickraft_packet_drop_tests PRIVATE tickraft)
+target_compile_options(tickraft_packet_drop_tests PRIVATE -Wall -Wextra -Wpedantic -Werror)
+add_test(NAME deterministic_packet_drop_tests COMMAND tickraft_packet_drop_tests)
+
+add_test(NAME quorum_commit_with_packet_loss
+         COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/packet_drop_test.py $<TARGET_FILE:tickraft_auto_node>)
+set_tests_properties(quorum_commit_with_packet_loss PROPERTIES TIMEOUT 45)
