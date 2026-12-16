@@ -44,7 +44,12 @@ std::string encode_raft_rpc(const WireRaftRpc& msg){
   }else if constexpr(std::is_same_v<T,ClientResult>){
    put8(out,6);put64(out,m.term);put64(out,m.commit_index);put8(out,m.committed?1:0);
   }else if constexpr(std::is_same_v<T,StatusRequest>){put8(out,7);}
-  else if constexpr(std::is_same_v<T,StatusResponse>){
+  else if constexpr(std::is_same_v<T,IdentifiedSubmit>){
+   if(m.request_id.empty()||m.request_id.size()>128||m.data.size()>kMaxEntryLength)
+    throw std::length_error("invalid identified submission sizes");
+   put8(out,9);put32(out,static_cast<std::uint32_t>(m.request_id.size()));
+   out+=m.request_id;put32(out,static_cast<std::uint32_t>(m.data.size()));out+=m.data;
+  }else if constexpr(std::is_same_v<T,StatusResponse>){
    if(m.last_committed_data.size()>kMaxEntryLength)throw std::length_error("status entry too large");
    put8(out,8);put64(out,m.term);put64(out,m.commit_index);put64(out,m.entry_count);
    put64(out,m.last_committed_term);put8(out,m.leader?1:0);
@@ -75,6 +80,9 @@ WireRaftRpc decode_raft_rpc(const std::string& bytes){
   auto len=r.u32();if(len>kMaxEntryLength)throw std::runtime_error("status entry too large");v.last_committed_data=r.bytes(len);
   if(v.commit_index>v.entry_count)throw std::runtime_error("invalid status indexes");
   r.finish();return v;}
+ case 9:{IdentifiedSubmit v;auto id_len=r.u32();if(id_len==0||id_len>128)throw std::runtime_error("invalid request ID size");
+  v.request_id=r.bytes(id_len);auto len=r.u32();if(len>kMaxEntryLength)throw std::runtime_error("client entry too large");
+  v.data=r.bytes(len);r.finish();return v;}
  default:throw std::runtime_error("unknown Raft RPC type");
  }
 }
