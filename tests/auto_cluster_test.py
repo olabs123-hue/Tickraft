@@ -64,7 +64,25 @@ def main(executable):
             other = set(range(3)) - {leader}
             replacement = expect_leader(selector, other, 8.0)
             assert processes[replacement].poll() is None
-            print(f"PASS automatic leader replacement {leader} -> {replacement}")
+            remaining = next(iter(other - {replacement}))
+            processes[remaining].terminate()
+            processes[remaining].wait(timeout=3)
+            selector.unregister(processes[remaining].stdout)
+            # One surviving node cannot maintain a 2-of-3 quorum.
+            deadline = time.monotonic() + 6
+            lost_quorum = False
+            while time.monotonic() < deadline and not lost_quorum:
+                for key, _ in selector.select(timeout=0.15):
+                    raw = key.fileobj.readline()
+                    if not raw:
+                        selector.unregister(key.fileobj)
+                        continue
+                    print(raw.rstrip(), flush=True)
+                    if raw.startswith(f"QUORUM_LOST {replacement}"):
+                        lost_quorum = True
+                        break
+            assert lost_quorum, "surviving minority failed to step down"
+            print(f"PASS automatic replacement {leader} -> {replacement} and quorum-loss demotion")
         finally:
             for process in processes.values():
                 if process.poll() is None:
