@@ -1,14 +1,14 @@
 # M5–M8 experimental acceptance report
 
 **Date:** 2026-12-16  
-**Scope:** `feature/m5-tcp-transport` / PR #1, tested three-node Linux loopback TCP cluster with separate Python subscriber gateway.  
+**Scope:** merged PR #1 on `main`, tested three-node Linux loopback TCP cluster with separate Python subscriber gateway.  
 **Decision:** Accept M5–M7 as experimentally implemented and tested; accept M8 measurement tooling as partially implemented. **Do not classify the system as production-ready.**
 
 ## Verification sources and pass criteria
 
 | Check | Evidence | Decision |
 | --- | --- | --- |
-| 41 registered CTest entries | `CMakeLists.txt`, `ctest -N`; [head CI](https://github.com/olabs123-hue/Tickraft/actions/runs/49861606316) | Pass on tested PR head `93a99c6` |
+| 41 registered CTest entries | `CMakeLists.txt`, `ctest -N`; [head CI](https://github.com/olabs123-hue/Tickraft/actions/runs/49861606316) | Pass on tested PR head `93a99c6` and on [post-merge main CI](https://github.com/olabs123-hue/Tickraft/actions/runs/49863349327) |
 | Raft quorum, failover and committed-log history | `tests/auto_cluster_test.py`, `client_failover_test.py`, `partition_healing_test.py`, `replica_state_checks.py` | Pass in controlled local scenarios |
 | Subscriber snapshots, deltas, bounded queue and restart/resume | `tests/subscriber_network_test.py`, `stream_gateway_test.py`, `stream_backpressure_test.py`, checkpoint tests | Pass in tested scope |
 | Synthetic fault scenarios | crash, isolate, heal, RPC drop/delay and follower restart CTest coverage | Pass for exercised scenarios only |
