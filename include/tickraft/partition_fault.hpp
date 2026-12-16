@@ -35,4 +35,3 @@ inline void delay_peer(std::uint64_t self,std::uint64_t peer){
  }
 }
 }
-}
