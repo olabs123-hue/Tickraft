@@ -232,3 +232,15 @@ python3 scripts/benchmark_subscribers.py ./build/tickraft_auto_node \
 The report contains client-observed **submit-start to complete subscriber-frame receipt** median, empirical within-run p95 and maximum, delivered event-copy count, and observed delivery rate. It includes **Raft commit, gateway polling, Python client scheduling and TCP loopback overhead**, not merely gateway transmission latency. Fan-out delivery rate counts every delivered client copy, whereas ingest counts each unique submitted market entry once. The small paced workload is an integration/measurement baseline, not saturation, sustained throughput, a statistically meaningful p99, or a production service-level guarantee.
 
 CTest includes a short one/two-subscriber smoke run (`subscriber_fanout_benchmark_smoke`). GitHub Actions additionally measures 1, 2 and 4 subscribers with 12 entries per scenario and uploads `tickraft-subscriber-fanout` as a JSON artifact. Publish only **actual values from a successful completed run**; higher-load tests with larger samples and independently controlled pacing are still needed.
+
+### Verified initial fan-out baseline (2026-12-16)
+
+The first completed [GitHub Actions fan-out measurement](https://github.com/olabs123-hue/Tickraft/actions/runs/49847082158) passed its CTest suite, independently completed the 1/2/4-subscriber trial, and uploaded the [JSON report](https://github.com/olabs123-hue/Tickraft/actions/runs/49847082158/artifacts/17021793267). Twelve unique market entries were paced at 40 ms intervals per configuration:
+
+| Subscribers | Delivered event copies | Median submit-to-receipt | Within-run sample p95 | Max |
+| --- | ---: | ---: | ---: | ---: |
+| 1 | 12/12 | 21.343 ms | 27.262 ms | 30.492 ms |
+| 2 | 24/24 | 21.851 ms | 30.168 ms | 30.768 ms |
+| 4 | 48/48 | 23.015 ms | 29.806 ms | 29.954 ms |
+
+All three per-scenario committed Raft histories matched the expected binary event sequence. These are **single-run, paced GitHub-hosted loopback results** with small samples; the percentages describe the observed distribution only. The metrics are not low-level transport latency, not sustained maximum throughput, and do not establish a service-level target. In particular, fan-out copies are not independent ingested market events.
