@@ -318,3 +318,13 @@ python3 scripts/benchmark_offered_load.py ./build/tickraft_auto_node \
 ```
 
 This is a larger bounded sample (approximately seconds of scheduled traffic per rate), not a long-running soak test, a capacity knee or steady-state SLA verification. The extended experiment's numbers must not be presented as achieved until the corresponding CI run completes successfully.
+
+### M8 measurement-evidence integrity gate
+
+The CI workflow now runs `scripts/validate_measurements.py` after all six benchmark reports are produced. This gate reads the failover, paced fan-out, closed-loop, scheduled-arrival, high-rate and extended-load JSON files; verifies expected subscriber-copy counts, positive finite timing/rate values, ordered-delivery and durable-replica-history flags; and emits `build/measurement-acceptance.json`, including SHA-256 of each original evidence file. The CI artifact is named `tickraft-measurement-acceptance`.
+
+```sh
+python3 scripts/validate_measurements.py --input-dir build --output build/measurement-acceptance.json
+```
+
+`measurement_acceptance_validation` contains negative tests that deliberately corrupt a delivery count and a replica-history integrity flag, requiring the validator to reject both. The manifest says only that these **recorded experimental checks** are internally consistent; it does not claim to verify unobserved production failures, authentication, sustained peak throughput, p99, formal Raft proofs, or external-system delivery semantics.
