@@ -172,3 +172,7 @@ set_tests_properties(subscriber_scheduled_offered_load_smoke PROPERTIES TIMEOUT 
 add_test(NAME measurement_acceptance_validation
          COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/measurement_acceptance_tests.py)
 set_tests_properties(measurement_acceptance_validation PROPERTIES TIMEOUT 10)
+
+add_test(NAME operational_monitor_alert_classification
+         COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/monitor_cluster_tests.py)
+set_tests_properties(operational_monitor_alert_classification PROPERTIES TIMEOUT 10)
