@@ -56,3 +56,8 @@ synthetic binary feed -> validated/gap-detecting handler -> [Raft cluster: NOT B
 Synthetic data only; no real exchange connectivity. The WAL uses local POSIX fsync, but makes no claims about power-loss durability across all filesystems, parent-directory syncing, checksummed WAL headers, concurrent writers, process-crash behavior beyond tested replay, or recovery of fully corrupt records. Multiple processes must **not** write the same WAL file. The election simulator is NOT a replicated Raft log and provides no quorum commit guarantee. No measurements have been reported yet.
 
 MIT licensed.
+
+
+## M4 implementation notes
+
+The new `ReplicatedCluster` in `include/tickraft/replication.hpp` and `src/replication.cpp` models synchronous RPC rounds, explicit elections and durable per-replica term/vote/log/commit state. Ten individual local tests cover majority commits, uncommitted minority writes, stale candidates, follower catch-up, restart and divergent suffix repair. This is an **in-process simulation**, not a deployed three-node service. M3 timer elections and M4 replication are separate; no TCP transport, snapshot gateway, benchmarks, asynchronous message-loss model, or complete Raft safety proof is claimed.

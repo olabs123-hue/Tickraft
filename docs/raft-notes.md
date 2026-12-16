@@ -9,3 +9,7 @@
 **Simulator scope:** synthetic time and message delivery; deterministic unit tests only, not production failover benchmarks.
 
 Next M4: durable replicated log entries and last-log checks, follower match/next index management, append consistency and conflict repair, current-term majority commit, and seeded partition/recovery tests.
+
+## M4 synchronous replication experiment
+
+`ReplicatedCluster` is a **separate** in-process model with persistent logs, election-time log freshness, prev-entry checks, quorum commits, divergent suffix correction and restart catch-up. Tests cover representative scenarios only. It is **not yet integrated** with the M3 timer-driven election simulator and is not a TCP cluster. No end-to-end feed replication or leader failover latency is claimed.
