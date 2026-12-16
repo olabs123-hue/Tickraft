@@ -1,17 +1,17 @@
 # TickRaft
 
-A **work-in-progress** C++17 experimental sequenced market-data feed, with a planned three-node Raft-replicated log and subscriber gateway.
+An **experimental** C++17 sequenced market-data log with three-node loopback TCP Raft replication, persistent binary state, snapshot-plus-delta subscriber delivery, and controlled fault injection on the development branch.
 
-**Status (December 2026): M1 protocol/feed and M2 local WAL implemented and tested. M3 election-only and M4 synchronous replication models are implemented as separate in-process simulators. An integrated Raft cluster, TCP transport, subscriber gateway, distributed fault injection and benchmarks are NOT implemented.**
+**Status (16 December 2026, development branch): M1–M7 implemented and exercised in CI within the documented local-test scope; M8 measurement and operational-check tooling is partially implemented, not production-complete. PR #1 remains open and `main` is older. See [acceptance status](docs/ACCEPTANCE_STATUS.md) for verified metrics and limitations.**
 
-## Current functionality
+## Current functionality (development branch)
 
-- Binary v1 protocol: versioned big-endian header, four message types, uint64 feed sequence, payload length limit, CRC32 and strict decoding.
-- Deterministic seeded synthetic feed generator; feed handler drops duplicates, buffers out-of-order messages, requests missing ranges through a callback and delivers strictly in sequence.
-- Bounded reorder buffer; overflow explicitly requires resync (network replay service not yet available).
-- **Single-node POSIX WAL**: length-prefixed encoded frames, append with fsync, reopening and replay, incomplete *trailing* record truncation and complete-record CRC error detection.
-- Ten protocol/feed/WAL and nine Raft election test cases integrated with CTest.
-- Election-only simulator uses durable hard-state files and synthetic tick-based messaging. No replicated entries or log-freshness voting checks yet. Linux/Unix environment required for POSIX fsync and ftruncate.
+- Binary CRC32-checked feed protocol, deterministic generator, ordered recovery and fsync-backed local WAL.
+- Three independent loopback TCP processes with autonomous Raft election, quorum commits, durable follower catch-up and committed-history recovery.
+- Optional identified-client request IDs with replicated-log deduplication for tested retries; anonymous submissions do not have this protection.
+- TCP snapshot pages, cursor resumption and a separate persistent asyncio streaming gateway with bounded subscriber queues and slow-client isolation.
+- Controlled crash, partition, delay, RPC drop, concurrent submission and restart testing; CI includes short-run subscriber-load, failover and repeatability experiments.
+- Operational one-shot monitor and status checks. **No external secure deployment, sustained production SLA, or universally exactly-once subscriber delivery is claimed.**
 
 ## Build and test
 
@@ -25,38 +25,41 @@ ctest --test-dir build --output-on-failure
 
 No external dependency or GoogleTest installation is required yet; the test executable uses a lightweight assertion harness.
 
-## Architecture
+## Architecture (development branch)
 
-~~~text
-synthetic binary feed -> validated/gap-detecting handler -> [Raft cluster: NOT BUILT]
-                                                -> [subscriber gateway: NOT BUILT]
-                                                -> [history/query API: NOT BUILT]
-                       + local fsync WAL (built; single node, no consensus)
-~~~
+```text
+synthetic feed -> binary protocol + CRC32 validation -> three TCP Raft replicas
+                                                       -> quorum commit + persistent logs
+                                                       -> snapshot/delta RPC pages
+                                                       -> asyncio subscriber gateway
+                                                       -> bounded subscriber sockets
+```
 
-## Milestones
+The M3/M4 in-process models remain in the repository as separate earlier test components. The network runtime is a later, distinct implementation.
 
-- [x] **M1:** binary encoder/decoder and CRC32; deterministic generator; gap/duplicate/out-of-order handling with tests.
-- [x] **M2 (local log only):** append-only fsync WAL, restart replay, incomplete-tail recovery tests. Gap replay requests exist as callbacks, but no integrated transport/replay server.
-- [x] **M3 (election-only):** persistent term/vote, RequestVote, majority leader election, heartbeats, deterministic 3-node partitions/delays/drop/restart tests. All Raft logs remain empty; log replication and log-freshness checks belong to M4.
-- [ ] **M4:** Raft replication, commit rule and follower catch-up.
-- [ ] **M5:** 3 separate processes over TCP.
-- [ ] **M6:** snapshot + delta, bounded subscriber queues and slow-consumer resync.
-- [ ] **M7:** cluster kill/partition/drop/reorder fault-injection trials.
-- [ ] **M8:** measured leader failover, loss, end-to-end subscriber p99 and state-hash replay.
+## Milestones — status on `feature/m5-tcp-transport`
+
+- [x] **M1:** binary codec, CRC32, deterministic feed and gap/duplicate/reorder handling.
+- [x] **M2:** local fsync WAL, restart replay and incomplete-tail recovery.
+- [x] **M3:** persistent election-only Raft model.
+- [x] **M4:** synchronous in-process replication and follower catch-up model (not networked).
+- [x] **M5 (tested development scope):** three autonomous TCP Raft processes, quorum commits, failover and durable catch-up.
+- [x] **M6 (tested development scope):** snapshot-plus-delta, streaming fanout, bounded queues and resumption/checkpoint tests.
+- [x] **M7 (tested development scope):** crash, network partition, RPC loss/delay, repeated failover and restart tests.
+- [ ] **M8 (partially implemented):** benchmark evidence and operational checks exist; independent, sustained and security/production acceptance remain outstanding.
+
+See [acceptance status](docs/ACCEPTANCE_STATUS.md) for exactly what the tests establish. Checked items mean **implemented and tested in their stated experimental scope**, not production-ready.
 
 ## Documentation
 
 - [Protocol and ordering semantics](docs/protocol.md)
 - [Raft not-yet-implemented scope](docs/raft-notes.md)
-- [Benchmark plan, no results yet](docs/benchmarks.md)
+- [Measured benchmarks and limitations](docs/benchmarks.md)
+- [Acceptance evidence and outstanding work](docs/ACCEPTANCE_STATUS.md)
 
 ## Safety and limitations
 
-Synthetic data only; no real exchange connectivity. The WAL uses local POSIX fsync, but makes no claims about power-loss durability across all filesystems, parent-directory syncing, checksummed WAL headers, concurrent writers, process-crash behavior beyond tested replay, or recovery of fully corrupt records. Multiple processes must **not** write the same WAL file. The election simulator is NOT a replicated Raft log and provides no quorum commit guarantee. No measurements have been reported yet.
-
-MIT licensed.
-
+Synthetic data and loopback TCP only; the system has not undergone external deployment, TLS/authentication, formal verification, comprehensive fault-matrix testing or production security review. The local WAL relies on POSIX fsync semantics under tested conditions; no power-loss durability promise is implied. The network node processes are simple prototypes with synchronous operations. Short-run CI numbers are runner-dependent observations, not capacity or p99 guarantees. Subscriber checkpoints and request IDs help retries but do not establish universal end-to-end exactly-once behavior. Earlier milestone notes below are **historical snapshots**; use the current status and [acceptance status](docs/ACCEPTANCE_STATUS.md) for present capabilities.
 
 ## M4 implementation notes
 
