@@ -1,5 +1,6 @@
 #include "tickraft/election_timer.hpp"
 #include "tickraft/network_campaign.hpp"
+#include "tickraft/partition_fault.hpp"
 #include "tickraft/network_replica.hpp"
 #include "tickraft/raft_rpc.hpp"
 #include "tickraft/transport.hpp"
@@ -103,6 +104,7 @@ int main(int argc,char** argv){
     const auto rpc=tickraft::decode_raft_rpc(frame);
     tickraft::WireRaftRpc response;
     if(const auto* req=std::get_if<tickraft::VoteRequest>(&rpc)){
+     if(tickraft::blocked_peer(id,req->candidate_id))continue;
      const auto answer=replica.on_vote(*req);
      response=answer;
      if(answer.granted){
@@ -110,6 +112,7 @@ int main(int argc,char** argv){
       deadline=Clock::now()+election_timeout.next();
      }
     }else if(const auto* req=std::get_if<tickraft::AppendRequest>(&rpc)){
+     if(tickraft::blocked_peer(id,req->leader_id))continue;
      const auto answer=replica.on_append(*req);
      response=answer;
      if(req->term>=replica.term() && answer.success){
