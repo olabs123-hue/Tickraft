@@ -11,3 +11,83 @@ jobs:
         run: cmake --build build --parallel 2
       - name: Run tests
         run: ctest --test-dir build --output-on-failure
+      - name: Measure leader crash recovery
+        run: |
+          python3 scripts/benchmark_failover.py ./build/tickraft_auto_node --trials 10 --output build/failover-report.json
+      - name: Upload measured recovery report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: tickraft-failover-report
+          path: build/failover-report.json
+          if-no-files-found: ignore
+      - name: Measure paced subscriber fanout
+        run: |
+          python3 scripts/benchmark_subscribers.py ./build/tickraft_auto_node --subscribers 1 2 4 --events 12 --interval-ms 40 --output build/subscriber-fanout-report.json
+      - name: Upload subscriber fanout measurements
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: tickraft-subscriber-fanout
+          path: build/subscriber-fanout-report.json
+          if-no-files-found: ignore
+      - name: Measure four/eight subscriber closed-loop load
+        run: |
+          python3 scripts/benchmark_subscribers.py ./build/tickraft_auto_node --subscribers 4 8 --events 30 --interval-ms 0 --output build/subscriber-load-report.json
+      - name: Upload higher-load subscriber measurements
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: tickraft-subscriber-load
+          path: build/subscriber-load-report.json
+          if-no-files-found: ignore
+      - name: Measure independently scheduled subscriber offered load
+        run: |
+          python3 scripts/benchmark_offered_load.py ./build/tickraft_auto_node --subscribers 4 8 --rates 15 30 --events 20 --workers 4 --output build/offered-load-report.json
+      - name: Upload offered-load subscriber measurements
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: tickraft-subscriber-offered-load
+          path: build/offered-load-report.json
+          if-no-files-found: ignore
+      - name: Measure higher offered rates to eight subscribers
+        run: |
+          python3 scripts/benchmark_offered_load.py ./build/tickraft_auto_node --subscribers 8 --rates 60 120 --events 40 --workers 8 --output build/offered-load-high-rate.json
+      - name: Upload higher offered-rate measurements
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: tickraft-subscriber-high-offered-load
+          path: build/offered-load-high-rate.json
+          if-no-files-found: ignore
+      - name: Measure extended 200-event eight-subscriber offered load
+        run: |
+          python3 scripts/benchmark_offered_load.py ./build/tickraft_auto_node --subscribers 8 --rates 60 120 --events 200 --workers 8 --output build/offered-load-extended.json
+      - name: Upload extended offered-load measurements
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: tickraft-subscriber-extended-load
+          path: build/offered-load-extended.json
+          if-no-files-found: ignore
+      - name: Validate benchmark evidence and write acceptance manifest
+        run: |
+          python3 scripts/validate_measurements.py --input-dir build --output build/measurement-acceptance.json
+      - name: Upload verified acceptance manifest
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: tickraft-measurement-acceptance
+          path: build/measurement-acceptance.json
+          if-no-files-found: ignore
+      - name: Measure subscriber load repeatability
+        run: |
+          python3 scripts/benchmark_repeatability.py ./build/tickraft_auto_node --subscribers 8 --rate 60 --events 60 --workers 8 --repetitions 3 --output build/repeatability-report.json
+      - name: Upload subscriber repeatability evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: tickraft-subscriber-repeatability
+          path: build/repeatability-report.json
+          if-no-files-found: ignore
