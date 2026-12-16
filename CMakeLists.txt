@@ -94,3 +94,7 @@ set_tests_properties(quorum_commit_with_packet_loss PROPERTIES TIMEOUT 45)
 add_test(NAME concurrent_client_committed_history
          COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/concurrent_clients_test.py $<TARGET_FILE:tickraft_auto_node>)
 set_tests_properties(concurrent_client_committed_history PROPERTIES TIMEOUT 55)
+
+add_test(NAME identified_client_retry_failover
+         COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/idempotency_failover_test.py $<TARGET_FILE:tickraft_auto_node>)
+set_tests_properties(identified_client_retry_failover PROPERTIES TIMEOUT 55)
