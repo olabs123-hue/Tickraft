@@ -185,3 +185,16 @@ set_tests_properties(operational_monitor_live_outage_detection PROPERTIES TIMEOU
 add_test(NAME operational_health_watch_alert_transitions
          COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/watch_cluster_tests.py)
 set_tests_properties(operational_health_watch_alert_transitions PROPERTIES TIMEOUT 10)
+
+add_test(NAME follower_wal_restart_catchup
+         COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/follower_restart_catchup_test.py
+                 $<TARGET_FILE:tickraft_auto_node>)
+set_tests_properties(follower_wal_restart_catchup PROPERTIES TIMEOUT 65)
+
+add_test(NAME subscriber_durable_checkpoint
+         COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/subscriber_checkpoint_tests.py)
+set_tests_properties(subscriber_durable_checkpoint PROPERTIES TIMEOUT 10)
+
+add_test(NAME scheduled_benchmark_repeatability_summary
+         COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/repeatability_summary_tests.py)
+set_tests_properties(scheduled_benchmark_repeatability_summary PROPERTIES TIMEOUT 10)
