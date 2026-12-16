@@ -1,4 +1,5 @@
 #include "tickraft/network_campaign.hpp"
+#include "tickraft/partition_fault.hpp"
 #include "tickraft/transport.hpp"
 #include <stdexcept>
 #include <sys/socket.h>
@@ -19,6 +20,7 @@ NetworkCampaign::NetworkCampaign(PersistentRaftReplica& self,std::uint64_t id,
  for(auto p:ports_)if(!p)throw std::invalid_argument("invalid peer port");
 }
 WireRaftRpc NetworkCampaign::exchange(std::size_t peer,const WireRaftRpc& message){
+ if(blocked_peer(id_,peer))throw std::runtime_error("injected peer partition");
  Socket sock(connect_loopback(ports_.at(peer)));
  timeval timeout{};timeout.tv_sec=1;
  if(::setsockopt(sock.fd,SOL_SOCKET,SO_RCVTIMEO,&timeout,sizeof(timeout))<0 ||
