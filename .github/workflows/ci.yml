@@ -41,3 +41,13 @@ jobs:
           name: tickraft-subscriber-load
           path: build/subscriber-load-report.json
           if-no-files-found: ignore
+      - name: Measure independently scheduled subscriber offered load
+        run: |
+          python3 scripts/benchmark_offered_load.py ./build/tickraft_auto_node --subscribers 4 8 --rates 15 30 --events 20 --workers 4 --output build/offered-load-report.json
+      - name: Upload offered-load subscriber measurements
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: tickraft-subscriber-offered-load
+          path: build/offered-load-report.json
+          if-no-files-found: ignore
