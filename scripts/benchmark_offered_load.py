@@ -174,6 +174,7 @@ def trial(executable, subscribers_count, rate, events, workers, scenario):
                 "submit_start_to_receive_ms":{
                     "median":round(statistics.median(durations),3),
                     "p95_sample":round(percentile(durations,95),3),
+                    "p99_sample":round(percentile(durations,99),3),
                     "maximum":round(max(durations),3),
                 },
                 "ordered_delivery_and_durable_replicated_history":True,
