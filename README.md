@@ -2,7 +2,7 @@
 
 A **work-in-progress** C++17 experimental sequenced market-data feed, with a planned three-node Raft-replicated log and subscriber gateway.
 
-**Status (December 2026): M1 protocol/feed implemented and tested; M2 local fsync-backed WAL implemented and tested. Raft log replication, quorum commits, TCP cluster, subscriber gateway, distributed fault injection and benchmarks are NOT implemented.**
+**Status (December 2026): M1 protocol/feed and M2 local WAL implemented and tested. M3 election-only and M4 synchronous replication models are implemented as separate in-process simulators. An integrated Raft cluster, TCP transport, subscriber gateway, distributed fault injection and benchmarks are NOT implemented.**
 
 ## Current functionality
 
