@@ -8,6 +8,13 @@ namespace tickraft {
 class PersistentRaftReplica {
 public:
  explicit PersistentRaftReplica(std::string path, std::uint64_t cluster_size=3);
+ // Persist an election term and self-vote before sending any RPCs.
+ VoteRequest begin_election(std::uint64_t own_id);
+ // Stage an entry locally after a successful external quorum election.
+ // These calls do not establish leadership or quorum by themselves.
+ std::uint64_t append_as_leader(std::uint64_t own_id, const std::string& data);
+ // Caller must verify majority replication and current-term commit rule.
+ void commit_through(std::uint64_t index);
  VoteResponse on_vote(const VoteRequest& request);
  AppendResponse on_append(const AppendRequest& request);
  std::uint64_t term() const {return term_;}
