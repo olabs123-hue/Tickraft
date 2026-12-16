@@ -1,4 +1,5 @@
 #include "tickraft/network_campaign.hpp"
+#include "tickraft/idempotency.hpp"
 #include "tickraft/partition_fault.hpp"
 #include "tickraft/transport.hpp"
 #include <stdexcept>
@@ -108,4 +109,26 @@ bool NetworkCampaign::propose(const std::string& data){
  heartbeat();
  return true;
 }
+std::pair<bool,std::uint64_t> NetworkCampaign::propose_identified(
+ const std::string& request_id,const std::string& data){
+ if(!leader())return {false,0};
+ // Lookup must precede append; duplicate IDs with different payloads are rejected.
+ const auto found=find_request(self_.entries(),request_id,data);
+ if(found.index&&!found.same_payload)return {false,found.index};
+ if(found.index&&found.index<=self_.commit_index())return {true,found.index};
+ std::uint64_t index=found.index;
+ if(!index){
+  const auto envelope=identified_entry(request_id,data);
+  index=self_.append_as_leader(id_,envelope);
+ }
+ // Raft forbids directly committing an older-term entry, even when it
+ // has been replicated to a majority. It needs a current-term commit first.
+ if(self_.entries().at(static_cast<std::size_t>(index-1)).term!=self_.term())
+  return {false,index};
+ if(!heartbeat()||!leader())return {false,index};
+ self_.commit_through(index);
+ heartbeat();
+ return {true,index};
+}
+
 }
