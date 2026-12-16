@@ -172,6 +172,8 @@ def trial(executable, subscribers_count, rate, events, workers, scenario):
                     "maximum":round(max(delays),3),
                 },
                 "submit_start_to_receive_ms":{
+                    "sample_count":len(durations),
+                    "percentile_method":"linear_interpolation_n_minus_1",
                     "median":round(statistics.median(durations),3),
                     "p95_sample":round(percentile(durations,95),3),
                     "p99_sample":round(percentile(durations,99),3),
