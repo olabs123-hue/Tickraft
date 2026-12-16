@@ -109,3 +109,9 @@ target_link_libraries(tickraft_older_term_retry_tests PRIVATE tickraft Threads::
 target_compile_options(tickraft_older_term_retry_tests PRIVATE -Wall -Wextra -Wpedantic -Werror)
 add_test(NAME older_term_identified_retry
          COMMAND tickraft_older_term_retry_tests $<TARGET_FILE:tickraft_node>)
+
+add_executable(tickraft_cross_leader_retry_tests tests/cross_leader_retry_tests.cpp)
+target_link_libraries(tickraft_cross_leader_retry_tests PRIVATE tickraft Threads::Threads)
+target_compile_options(tickraft_cross_leader_retry_tests PRIVATE -Wall -Wextra -Wpedantic -Werror)
+add_test(NAME cross_leader_ambiguous_retry
+         COMMAND tickraft_cross_leader_retry_tests $<TARGET_FILE:tickraft_node>)
