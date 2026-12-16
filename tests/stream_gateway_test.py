@@ -12,7 +12,7 @@ from pathlib import Path
 sys.path.insert(0, os.path.dirname(__file__))
 from client_failover_test import ports, submit, wait_for_stable_leader, recv_exact
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts"))
-from tickraft_stream_gateway import Gateway, parse_handshake, response_frame
+from tickraft_stream_gateway import Gateway, parse_handshake, response_frame, needs_resync
 
 
 def connect_stream(port, cursor=0, limit=4):
@@ -104,6 +104,10 @@ def main(executable):
             assert len(encoded) == 4 + struct.unpack(">I", encoded[:4])[0]
             gate = Gateway(assigned, max_clients=2, max_backlog=1)
             assert gate.max_clients == 2 and gate.max_backlog == 1
+            assert not needs_resync(100, 1, False, 2)  # initial snapshot catchup
+            assert not needs_resync(6, 5, True, 2)
+            assert needs_resync(8, 5, True, 2)
+            assert needs_resync(4, 5, True, 2)  # stale cursor
             print("PASS 2 persistent clients: snapshot + binary delta + "
                   "leader-crash resumption, bounded framing", flush=True)
         finally:
