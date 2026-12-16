@@ -1,0 +1,61 @@
+#include "tickraft/raft_rpc.hpp"
+#include "tickraft/transport.hpp"
+#include <stdexcept>
+#include <type_traits>
+namespace tickraft {
+namespace {
+constexpr unsigned char kVersion=1;
+constexpr std::size_t kMaxEntries=4096,kMaxEntryLength=65535;
+void put8(std::string& out,unsigned char n){out.push_back(static_cast<char>(n));}
+void put32(std::string& out,std::uint32_t n){for(int k=24;k>=0;k-=8)put8(out,static_cast<unsigned char>(n>>k));}
+void put64(std::string& out,std::uint64_t n){for(int k=56;k>=0;k-=8)put8(out,static_cast<unsigned char>(n>>k));}
+class Reader {
+public:
+ explicit Reader(const std::string& s):s_(s){}
+ unsigned char u8(){require(1);return static_cast<unsigned char>(s_[p_++]);}
+ std::uint32_t u32(){std::uint32_t v=0;for(int i=0;i<4;++i)v=(v<<8)|u8();return v;}
+ std::uint64_t u64(){std::uint64_t v=0;for(int i=0;i<8;++i)v=(v<<8)|u8();return v;}
+ std::string bytes(std::size_t n){require(n);std::string out=s_.substr(p_,n);p_+=n;return out;}
+ void finish()const{if(p_!=s_.size())throw std::runtime_error("trailing raft RPC bytes");}
+private:
+ void require(std::size_t n)const{if(n>s_.size()-p_)throw std::runtime_error("truncated raft RPC");}
+ const std::string& s_;std::size_t p_=0;
+};
+}
+std::string encode_raft_rpc(const RaftRpc& msg){
+ std::string out;out.reserve(128);out.append("TRPC",4);put8(out,kVersion);
+ std::visit([&out](const auto& m){
+  using T=std::decay_t<decltype(m)>;
+  if constexpr(std::is_same_v<T,VoteRequest>){put8(out,1);put64(out,m.term);put64(out,m.candidate_id);put64(out,m.last_log_index);put64(out,m.last_log_term);}
+  else if constexpr(std::is_same_v<T,VoteResponse>){put8(out,2);put64(out,m.term);put8(out,m.granted?1:0);}
+  else if constexpr(std::is_same_v<T,AppendRequest>){
+   if(m.entries.size()>kMaxEntries)throw std::length_error("too many Raft entries");
+   put8(out,3);put64(out,m.term);put64(out,m.leader_id);put64(out,m.prev_log_index);put64(out,m.prev_log_term);put64(out,m.leader_commit);
+   put32(out,static_cast<std::uint32_t>(m.entries.size()));
+   for(const auto& entry:m.entries){
+    if(entry.data.size()>kMaxEntryLength)throw std::length_error("Raft entry too large");
+    if(out.size()>kMaxTcpFrame-12-entry.data.size())throw std::length_error("Raft RPC exceeds TCP frame cap");
+    put64(out,entry.term);put32(out,static_cast<std::uint32_t>(entry.data.size()));out+=entry.data;
+   }
+  }else if constexpr(std::is_same_v<T,AppendResponse>){put8(out,4);put64(out,m.term);put64(out,m.match_index);put8(out,m.success?1:0);}
+ },msg);
+ if(out.size()>kMaxTcpFrame)throw std::length_error("Raft RPC exceeds TCP frame cap");
+ return out;
+}
+RaftRpc decode_raft_rpc(const std::string& bytes){
+ if(bytes.size()>kMaxTcpFrame)throw std::length_error("Raft RPC exceeds TCP frame cap");
+ Reader r(bytes);if(r.bytes(4)!="TRPC")throw std::runtime_error("invalid Raft RPC magic");
+ if(r.u8()!=kVersion)throw std::runtime_error("unsupported Raft RPC version");
+ const auto kind=r.u8();
+ switch(kind){
+ case 1:{VoteRequest v;v.term=r.u64();v.candidate_id=r.u64();v.last_log_index=r.u64();v.last_log_term=r.u64();r.finish();return v;}
+ case 2:{VoteResponse v;v.term=r.u64();auto b=r.u8();if(b>1)throw std::runtime_error("invalid vote boolean");v.granted=b!=0;r.finish();return v;}
+ case 3:{AppendRequest v;v.term=r.u64();v.leader_id=r.u64();v.prev_log_index=r.u64();v.prev_log_term=r.u64();v.leader_commit=r.u64();
+  auto count=r.u32();if(count>kMaxEntries)throw std::runtime_error("too many Raft entries");
+  for(std::uint32_t i=0;i<count;++i){auto term=r.u64();auto len=r.u32();if(len>kMaxEntryLength)throw std::runtime_error("Raft entry too large");v.entries.push_back({term,r.bytes(len)});}
+  r.finish();return v;}
+ case 4:{AppendResponse v;v.term=r.u64();v.match_index=r.u64();auto b=r.u8();if(b>1)throw std::runtime_error("invalid append boolean");v.success=b!=0;r.finish();return v;}
+ default:throw std::runtime_error("unknown Raft RPC type");
+ }
+}
+}
