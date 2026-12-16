@@ -20,7 +20,7 @@ struct Child{
  }
  ~Child(){if(pid>0){::kill(pid,SIGTERM);int status;::waitpid(pid,&status,0);}}
 };
-std::string tmpfile(){
+std::string make_state_path(){
  char name[]="/tmp/tickraft-campaign-XXXXXX";
  int fd=::mkstemp(name);CHECK(fd>=0);::close(fd);::unlink(name);
  return name;
@@ -28,7 +28,7 @@ std::string tmpfile(){
 std::uint16_t free_port(){TcpListener probe(0);return probe.port();}
 int main(int argc,char** argv){
  if(argc!=2)return 2;
- const std::string files[]={tmpfile(),tmpfile(),tmpfile()};
+ const std::string files[]={make_state_path(),make_state_path(),make_state_path()};
  try{
   const std::vector<std::uint16_t> ports={free_port(),free_port(),free_port()};
   Child follower1(argv[1],ports[1],files[1]);
@@ -41,7 +41,7 @@ int main(int argc,char** argv){
   CHECK(campaign.heartbeat());
   CHECK(self.term()==1&&self.voted_for()==0);
   // A candidate with a different state file has no reachable followers.
-  const std::string isolated=tmpfile();
+  const std::string isolated=make_state_path();
   PersistentRaftReplica other(isolated);
   NetworkCampaign unavailable(other,0,{ports[0],free_port(),free_port()});
   CHECK(!unavailable.elect());
