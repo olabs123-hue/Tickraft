@@ -25,7 +25,30 @@ struct AppendResponse {
  std::uint64_t term=0,match_index=0;bool success=false;
  bool operator==(const AppendResponse& o)const{return term==o.term&&match_index==o.match_index&&success==o.success;}
 };
-using WireRaftRpc=std::variant<VoteRequest,VoteResponse,AppendRequest,AppendResponse>;
+// Prototype client API. Responses do not provide deduplication or retries.
+struct ClientSubmit {
+ std::string data;
+ bool operator==(const ClientSubmit& o)const{return data==o.data;}
+};
+struct ClientResult {
+ std::uint64_t term=0,commit_index=0;
+ bool committed=false;
+ bool operator==(const ClientResult& o)const{return term==o.term&&commit_index==o.commit_index&&committed==o.committed;}
+};
+struct StatusRequest {
+ bool operator==(const StatusRequest&)const{return true;}
+};
+struct StatusResponse {
+ std::uint64_t term=0,commit_index=0,entry_count=0,last_committed_term=0;
+ std::string last_committed_data;
+ bool leader=false;
+ bool operator==(const StatusResponse& o)const{
+  return term==o.term&&commit_index==o.commit_index&&entry_count==o.entry_count&&
+   last_committed_term==o.last_committed_term&&last_committed_data==o.last_committed_data&&leader==o.leader;
+ }
+};
+using WireRaftRpc=std::variant<VoteRequest,VoteResponse,AppendRequest,AppendResponse,
+                               ClientSubmit,ClientResult,StatusRequest,StatusResponse>;
 std::string encode_raft_rpc(const WireRaftRpc& msg);
 WireRaftRpc decode_raft_rpc(const std::string& bytes);
 }
