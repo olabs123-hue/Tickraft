@@ -25,7 +25,7 @@ struct AppendResponse {
  std::uint64_t term=0,match_index=0;bool success=false;
  bool operator==(const AppendResponse& o)const{return term==o.term&&match_index==o.match_index&&success==o.success;}
 };
-using RaftRpc=std::variant<VoteRequest,VoteResponse,AppendRequest,AppendResponse>;
-std::string encode_raft_rpc(const RaftRpc& msg);
-RaftRpc decode_raft_rpc(const std::string& bytes);
+using WireRaftRpc=std::variant<VoteRequest,VoteResponse,AppendRequest,AppendResponse>;
+std::string encode_raft_rpc(const WireRaftRpc& msg);
+WireRaftRpc decode_raft_rpc(const std::string& bytes);
 }
