@@ -66,6 +66,13 @@ int main(int argc,char** argv){
    CHECK(follower.entries()==self.entries());
    CHECK(follower.commit_index()==3);
   }
+  // With both followers stopped, an appended entry must remain uncommitted.
+  CHECK(::kill(follower1.pid,SIGTERM)==0);
+  CHECK(::waitpid(follower1.pid,&stopped,0)==follower1.pid);
+  follower1.pid=-1;
+  CHECK(!campaign.propose("must-remain-uncommitted"));
+  CHECK(self.commit_index()==3);
+  CHECK(self.entries().size()==4);
   // A candidate with a different state file has no reachable followers.
   const std::string isolated=make_state_path();
   PersistentRaftReplica other(isolated);
