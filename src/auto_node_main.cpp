@@ -114,6 +114,7 @@ int main(int argc,char** argv){
      }
     }else if(const auto* req=std::get_if<tickraft::AppendRequest>(&rpc)){
      if(tickraft::blocked_peer(id,req->leader_id))continue;
+     tickraft::delay_peer(id,req->leader_id);
      const auto answer=replica.on_append(*req);
      response=answer;
      if(req->term>=replica.term() && answer.success){
