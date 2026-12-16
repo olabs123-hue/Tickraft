@@ -11,9 +11,12 @@ public:
                  std::vector<std::uint16_t> ports);
  bool elect();
  bool heartbeat();
+ // Append locally then replicate; returns true only after majority acknowledgement.
+ bool propose(const std::string& data);
  bool leader()const{return leader_ && term_==self_.term();}
 private:
  WireRaftRpc exchange(std::size_t peer,const WireRaftRpc& rpc);
+ bool synchronize_peer(std::size_t peer);
  PersistentRaftReplica& self_;
  std::uint64_t id_,term_=0;
  std::vector<std::uint16_t> ports_;
