@@ -41,3 +41,12 @@ add_executable(tickraft_candidate_tests tests/candidate_tests.cpp)
 target_link_libraries(tickraft_candidate_tests PRIVATE tickraft)
 target_compile_options(tickraft_candidate_tests PRIVATE -Wall -Wextra -Wpedantic -Werror)
 add_test(NAME raft_candidate_tests COMMAND tickraft_candidate_tests)
+
+add_executable(tickraft_node src/node_main.cpp)
+target_link_libraries(tickraft_node PRIVATE tickraft Threads::Threads)
+target_compile_options(tickraft_node PRIVATE -Wall -Wextra -Wpedantic -Werror)
+
+add_executable(tickraft_node_process_tests tests/node_process_tests.cpp)
+target_link_libraries(tickraft_node_process_tests PRIVATE tickraft Threads::Threads)
+target_compile_options(tickraft_node_process_tests PRIVATE -Wall -Wextra -Wpedantic -Werror)
+add_test(NAME raft_node_process_tests COMMAND tickraft_node_process_tests $<TARGET_FILE:tickraft_node>)
