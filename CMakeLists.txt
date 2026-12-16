@@ -140,3 +140,8 @@ add_test(NAME subscriber_page_rpc_tests COMMAND tickraft_subscriber_rpc_tests)
 add_test(NAME subscriber_three_node_tcp_pages
          COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/subscriber_network_test.py $<TARGET_FILE:tickraft_auto_node>)
 set_tests_properties(subscriber_three_node_tcp_pages PROPERTIES TIMEOUT 65)
+
+add_test(NAME persistent_subscriber_stream_failover
+         COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/stream_gateway_test.py
+                 $<TARGET_FILE:tickraft_auto_node>)
+set_tests_properties(persistent_subscriber_stream_failover PROPERTIES TIMEOUT 80)
