@@ -145,3 +145,7 @@ add_test(NAME persistent_subscriber_stream_failover
          COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/stream_gateway_test.py
                  $<TARGET_FILE:tickraft_auto_node>)
 set_tests_properties(persistent_subscriber_stream_failover PROPERTIES TIMEOUT 80)
+
+add_test(NAME subscriber_stream_backpressure_sockets
+         COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/stream_backpressure_test.py)
+set_tests_properties(subscriber_stream_backpressure_sockets PROPERTIES TIMEOUT 20)
