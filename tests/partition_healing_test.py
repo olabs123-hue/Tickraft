@@ -8,7 +8,7 @@ import time
 from pathlib import Path
 
 sys.path.insert(0, os.path.dirname(__file__))
-from client_failover_test import ports, status, submit, wait_for_leader, wait_for_committed
+from client_failover_test import ports, status, submit, wait_for_stable_leader, wait_for_committed
 from replica_state_checks import assert_equal_committed_histories
 
 
@@ -44,7 +44,7 @@ def main(exe):
                     for peer in range(3) if peer != node
                 )
                 (directory / f"node{node}.delay").write_text(peer_delay)
-            leader = wait_for_leader(cluster_ports, {0, 1, 2})
+            leader = wait_for_stable_leader(cluster_ports, {0, 1, 2})
             initial = b"before-partition"
             committed, _, index = submit(cluster_ports[leader], initial)
             assert committed and index == 1
@@ -58,7 +58,7 @@ def main(exe):
                 " ".join(map(str, sorted(majority))))
             for node in majority:
                 (directory / f"node{node}.block").write_text(str(leader))
-            replacement = wait_for_leader(cluster_ports, majority, timeout=15)
+            replacement = wait_for_stable_leader(cluster_ports, majority, timeout=15)
             await_condition(lambda: not status(cluster_ports[leader])["leader"])
             # Isolated former leader cannot commit. A minority cannot gain quorum.
             rejected, _, _ = submit(cluster_ports[leader], b"minority-attempt")
