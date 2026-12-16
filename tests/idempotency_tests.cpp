@@ -13,6 +13,11 @@ int main(){
   CHECK(decode_identified_entry(encoded,id,decoded));
   CHECK(id=="client:sequence-42"&&decoded==bytes);
   CHECK(!decode_identified_entry("anonymous",id,decoded));
+  CHECK(reserved_internal_payload(encoded));
+  CHECK(reserved_internal_payload(internal_term_barrier()));
+  CHECK(!reserved_internal_payload("anonymous"));
+  CHECK(!reserved_internal_payload("TID2-invalid-header"));
+  CHECK(!reserved_internal_payload(encoded.substr(0,encoded.size()-1)));
   CHECK(!decode_identified_entry("TID2",id,decoded));
   CHECK(!decode_identified_entry(encoded.substr(0,encoded.size()-1),id,decoded));
   std::vector<RpcEntry> log={{1,"ordinary-data"},{2,encoded}};
