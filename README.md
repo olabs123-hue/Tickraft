@@ -61,3 +61,9 @@ MIT licensed.
 ## M4 implementation notes
 
 The new `ReplicatedCluster` in `include/tickraft/replication.hpp` and `src/replication.cpp` models synchronous RPC rounds, explicit elections and durable per-replica term/vote/log/commit state. Ten individual local tests cover majority commits, uncommitted minority writes, stale candidates, follower catch-up, restart and divergent suffix repair. This is an **in-process simulation**, not a deployed three-node service. M3 timer elections and M4 replication are separate; no TCP transport, snapshot gateway, benchmarks, asynchronous message-loss model, or complete Raft safety proof is claimed.
+
+## M5 TCP transport (feature branch; not integrated into Raft state machines)
+
+The M5 branch adds a loopback TCP listener/client and bounded length-prefixed binary framing (1 MiB maximum), plus versioned Raft RPC encoding and decoding. RPC types include `VoteRequest`, `VoteResponse`, `AppendRequest`, and `AppendResponse`. The codec checks lengths, versions, message types, booleans, truncation, and trailing bytes. Unit tests cover framing, round trips, and malformed data.
+
+**Important:** these messages are not yet dispatched into M3/M4 Raft state machines across separate processes. Consequently there is still no networked leader election, quorum-committed data, or failover guarantee. The transport binds only to loopback for the test foundation. Next: implement a live node runtime and integrate vote/append handling with persisted Raft state.
