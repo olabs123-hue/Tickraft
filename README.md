@@ -328,3 +328,16 @@ python3 scripts/validate_measurements.py --input-dir build --output build/measur
 ```
 
 `measurement_acceptance_validation` contains negative tests that deliberately corrupt a delivery count and a replica-history integrity flag, requiring the validator to reject both. The manifest says only that these **recorded experimental checks** are internally consistent; it does not claim to verify unobserved production failures, authentication, sustained peak throughput, p99, formal Raft proofs, or external-system delivery semantics.
+
+### M8 read-only cluster and subscriber-gateway health probe
+
+`scripts/monitor_cluster.py` runs a **one-shot**, loopback-only operational probe against the three Raft node status RPCs and stream gateway's TCP port. Example:
+
+```sh
+python3 scripts/monitor_cluster.py --peers 19000 19001 19002 \
+  --gateway 19100 --max-lag 2 --output build/cluster-health.json
+```
+
+Exit status `0` indicates no alerts in the sampled probe; `2` indicates at least one alert. The JSON response includes accessible nodes, reported leader claims, terms, committed indexes, TCP gateway reachability and individual alert codes. Alerts cover `RAFT_QUORUM_UNREACHABLE`, `NO_REPORTED_LEADER`, `MULTIPLE_REPORTED_LEADERS`, `NODE_UNREACHABLE`, `COMMIT_INDEX_LAG` and `STREAM_GATEWAY_UNREACHABLE`.
+
+CTest verifies classifications using deterministic fault fixtures (`operational_monitor_alert_classification`) and checks a real local three-node process cluster plus injected gateway/follower termination (`operational_monitor_live_outage_detection`). This **does not automatically schedule probes or send notifications**, and the gateway check verifies only a TCP connection—not successful delivery of a stream record. A single sample can be transient during leader elections, and it cannot replace sustained monitoring, auth, TLS or a full production-readiness audit.
