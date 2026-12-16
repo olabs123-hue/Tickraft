@@ -121,3 +121,8 @@ target_link_libraries(tickraft_overwritten_retry_tests PRIVATE tickraft Threads:
 target_compile_options(tickraft_overwritten_retry_tests PRIVATE -Wall -Wextra -Wpedantic -Werror)
 add_test(NAME overwritten_uncommitted_retry
          COMMAND tickraft_overwritten_retry_tests $<TARGET_FILE:tickraft_node>)
+
+add_test(NAME measured_leader_crash_recovery
+         COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/scripts/benchmark_failover.py
+                 $<TARGET_FILE:tickraft_auto_node> --trials 3)
+set_tests_properties(measured_leader_crash_recovery PROPERTIES TIMEOUT 100)
