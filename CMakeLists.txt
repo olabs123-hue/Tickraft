@@ -36,3 +36,8 @@ add_executable(tickraft_network_replica_tests tests/network_replica_tests.cpp)
 target_link_libraries(tickraft_network_replica_tests PRIVATE tickraft)
 target_compile_options(tickraft_network_replica_tests PRIVATE -Wall -Wextra -Wpedantic -Werror)
 add_test(NAME network_replica_tests COMMAND tickraft_network_replica_tests)
+
+add_executable(tickraft_candidate_tests tests/candidate_tests.cpp)
+target_link_libraries(tickraft_candidate_tests PRIVATE tickraft)
+target_compile_options(tickraft_candidate_tests PRIVATE -Wall -Wextra -Wpedantic -Werror)
+add_test(NAME raft_candidate_tests COMMAND tickraft_candidate_tests)
