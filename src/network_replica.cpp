@@ -61,6 +61,9 @@ void PersistentRaftReplica::save()const{
  for(const auto& e:entries_){put64(bytes,e.term);put64(bytes,e.data.size());bytes+=e.data;}
  replace_durable(path_,bytes);
 }
+void PersistentRaftReplica::observe_term(std::uint64_t observed){
+ if(observed>term_){term_=observed;voted_for_=-1;save();}
+}
 VoteRequest PersistentRaftReplica::begin_election(std::uint64_t own_id){
  if(own_id>=cluster_size_)throw std::invalid_argument("candidate outside cluster");
  if(term_==std::numeric_limits<std::uint64_t>::max())throw std::overflow_error("Raft term overflow");
