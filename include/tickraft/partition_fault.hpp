@@ -36,7 +36,6 @@ inline void delay_peer(std::uint64_t self,std::uint64_t peer){
   }
  }
 }
-}
 // Test-only periodic RPC loss: node<N>.drop contains "peer_id every_n".
 // For a matching link, every Nth outgoing RPC is omitted. Counters are
 // process-local and deterministic for a given call sequence. N=1 means all.
