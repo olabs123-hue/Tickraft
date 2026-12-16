@@ -1,6 +1,6 @@
 # TickRaft benchmark evidence — experimental only
 
-As of 16 December 2026, the **development branch** `feature/m5-tcp-transport` contains CI-backed local-process measurements. These are not production benchmarks, SLOs or independent exchange-feed capacity claims. The main branch has not yet incorporated this work.
+As of 16 December 2026, `main` contains CI-backed experimental local-process measurements following the merge of PR #1. These are not production benchmarks, SLOs or independent exchange-feed capacity claims.
 
 ## Recorded observations
 
