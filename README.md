@@ -132,3 +132,14 @@ With `TICKRAFT_PARTITION_DIR` enabled, `node<N>.drop` files contain rows `peer_i
 `concurrent_client_committed_history` starts three autonomous Raft processes, then releases four TCP client submissions simultaneously at the elected leader. Each client sends a unique binary payload. The regression requires all four responses to report success with distinct indexes 1–4; all three persisted replicas must contain identical ordered committed histories, with each payload appearing **exactly once** and each response index matching its durable log position.
 
 **Important:** the prototype node is single-threaded, so network requests are accepted concurrently but processed serially inside one process. This test checks correctness for concurrent arrivals, **not** parallel request execution, production throughput, or exactly-once semantics for retried requests. The protocol still lacks client request IDs and durable deduplication, so an ambiguous client timeout must not be retried without application-level safeguards.
+
+## M5 durable identified-client retries (feature branch)
+
+An optional `IdentifiedSubmit` wire request (type 9) carries a stable client-provided request ID (1–128 bytes) and binary payload. The leader embeds both fields into a bounded `TID2` log entry. Because the request ID lives in the replicated persistent log, a restarted leader or a newly elected follower can find previously committed requests without a separate ephemeral deduplication map. A retry with the same ID and identical payload returns the **original log index** without appending another entry; reusing that ID with different payload bytes is rejected. Existing anonymous `ClientSubmit` requests remain available but are **not idempotent**.
+
+```sh
+python3 scripts/tickraft_client.py 19000 submit "tick-001" --request-id feed-A:42
+# Retry the same request ID with the same payload after reconnecting to the leader.
+```
+
+`identified_client_retry_failover` tests same-leader duplicate retries, conflicting-payload rejection, leader failure, deduplication by a successor, a new unique request and full-log convergence after the old leader restarts. **Limits:** identified messages consume a small portion of the 65,535-byte entry limit. An *uncommitted* request from an older term cannot be directly committed by the retry routine; it returns failure until a current-term entry establishes commitment, and the prototype does not yet implement that automatic recovery. A false result after a network failure can therefore mean unknown/in-progress, not a definitive rejection. The ID envelope is reserved by convention; anonymous raw payloads are not separately namespace-isolated. This is a development-stage idempotency protocol, not a complete exactly-once client contract or proof of Raft correctness.
