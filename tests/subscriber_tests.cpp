@@ -17,7 +17,7 @@ int main(){
   const auto snapshot=committed_snapshot(log,4);
   CHECK(snapshot.committed_through==4);
   CHECK(snapshot.records.size()==3);
-  CHECK(snapshot.records[0]==SubscriberDelta({1,1,"first"}));
+  CHECK(snapshot.records[0].log_index==1&&snapshot.records[0].term==1&&snapshot.records[0].payload=="first");
   CHECK(snapshot.records[1].log_index==2);
   CHECK(snapshot.records[1].payload==std::string("b",1)+char(0)+"inary");
   CHECK(snapshot.records[2].log_index==4&&snapshot.records[2].payload=="last");
