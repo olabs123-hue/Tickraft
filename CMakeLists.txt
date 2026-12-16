@@ -202,3 +202,7 @@ set_tests_properties(scheduled_benchmark_repeatability_summary PROPERTIES TIMEOU
 add_test(NAME subscriber_checkpoint_tcp_resumption
          COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/subscriber_checkpoint_network_test.py)
 set_tests_properties(subscriber_checkpoint_tcp_resumption PROPERTIES TIMEOUT 12)
+
+add_test(NAME scheduled_load_idempotent_retry_regression
+         COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/offered_load_retry_tests.py)
+set_tests_properties(scheduled_load_idempotent_retry_regression PROPERTIES TIMEOUT 10)
