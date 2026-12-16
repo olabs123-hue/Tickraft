@@ -195,3 +195,17 @@ python3 scripts/tickraft_subscriber.py 19000 --cursor 0 --limit 16 --pages 5
 Responses are capped at 32 entries and approximately 512 KiB of data per page to avoid exceeding the 1 MiB transport frame cap. The cursor uses actual Raft log indexes; it advances past internal current-term barriers, which are not exposed to subscribers. Identified-request envelopes are unwrapped and binary payloads preserved. The `subscriber_page_rpc_tests` and `subscriber_three_node_tcp_pages` regressions cover wire compatibility, bounded pagination, follower rejection, binary payloads, incremental reads and resuming after a leader crash.
 
 **Scope:** this is **TCP request/response polling**, not a long-lived push stream. The in-memory `SubscriberQueue` slow-consumer resync model is not yet wired into a persistent per-client network session. The remaining M6 work includes asynchronous per-subscriber connections, explicit backpressure and overflow signaling, and integration of live snapshot-plus-delta push delivery. No throughput or stream-latency performance claims are made.
+
+## M6 persistent TCP streaming gateway (feature branch)
+
+The optional standalone asyncio gateway process provides a **persistent framed TCP connection** for each subscriber while deliberately leaving the single-threaded Raft consensus node unchanged. Start three Raft nodes, then run:
+
+```sh
+python3 scripts/tickraft_stream_gateway.py --listen 19100 --peers 19000 19001 19002
+```
+
+Each subscriber connects to port `19100`, sends a single framed `TRPC` **type 10** request with `after_index` and page limit, and keeps the same connection open. The gateway locates the current Raft leader, polls its **committed-only** page interface, and sends a sequence of framed **type 11** snapshot/delta responses without further subscriber requests. `after_index=0` begins a complete paginated snapshot; a remembered cursor resumes from the corresponding log index. On leader failover the gateway re-discovers the elected leader and continues from each subscriber's independent cursor.
+
+Per-session limits: at most 8 concurrent subscribers by default, 8 records in each emitted page, a 256 KiB asyncio write-buffer high watermark, a 64 KiB socket send buffer and 750 ms write-drain timeout. After a client has caught up, if outstanding committed log indexes exceed `--max-backlog` (64 by default), the gateway emits a `resync_required` page and closes that session. If a blocked socket cannot transmit the resync page within its timeout, it is closed instead; the client must treat unexpected disconnect as requiring a new snapshot or resume check. Connections are loopback-only and have **no authentication or TLS**. This is a bounded prototype, not a production stream service.
+
+`persistent_subscriber_stream_failover` tests two independent long-lived clients receiving an initial snapshot, a binary incremental update and a post-failover update without reconnecting. The same test covers the backpressure decision predicate and subscriber binary frame encoding. More extensive slow-socket stress tests, explicit downstream acknowledgements, hardened security and throughput measurements remain outstanding.
