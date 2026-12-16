@@ -85,3 +85,15 @@ These are **building blocks, not proof of consensus**: the caller is responsible
 `NetworkCampaign::propose` durably appends an entry on the elected candidate and synchronously sends bounded, one-entry `AppendEntries` RPCs. `synchronize_peer` backs up to a matching prefix on a lagging follower, then streams the missing suffix. Only successful same-term acknowledgements from a majority allow the leader's commit index to advance; a follow-up heartbeat propagates the committed index. Process integration tests exercise a three-member cluster, an offline follower recovering its missing entry, and a minority proposal that must remain uncommitted.
 
 **Not yet complete:** These operations are invoked manually; the node processes remain follower RPC servers without their own election timeout or continuous peer loop. Election timeout randomization, leader failure detection, automatic failover, concurrent/partition safety tests, and metrics are still necessary. The peer transport is loopback-only and handles one connection at a time. No production guarantees are claimed.
+
+## M5 automatic node runtime (feature branch)
+
+The `tickraft_auto_node` executable runs an independent loopback TCP listener and drives its own election deadlines, majority vote collection, and periodic 110 ms heartbeats. On a higher term or loss of quorum it relinquishes leadership. Its timer offsets are currently **deterministic per node/term**, not hardened randomized election timeouts. The process smoke test starts three auto nodes and verifies an elected leader is replaced after termination. A separate minority-quorum test checks demotion if both peer processes stop.
+
+Build with CMake and run three terminals using distinct state files:
+```sh
+./build/tickraft_auto_node 0 19000 19001 19002 /tmp/tickraft-node0.state
+./build/tickraft_auto_node 1 19000 19001 19002 /tmp/tickraft-node1.state
+./build/tickraft_auto_node 2 19000 19001 19002 /tmp/tickraft-node2.state
+```
+For now, this autonomous runtime schedules elections and heartbeats **only**; it does not expose a client submission interface to call `NetworkCampaign::propose`. The separate manually-driven campaign tests cover majority log commits and catch-up. The simple single-threaded event loop can block on outbound network attempts, lacks structured membership/configuration and external client access, and has not undergone distributed partition and adversarial safety verification. Do not interpret it as production-ready Raft.
