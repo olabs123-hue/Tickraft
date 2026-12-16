@@ -244,3 +244,15 @@ The first completed [GitHub Actions fan-out measurement](https://github.com/olab
 | 4 | 48/48 | 23.015 ms | 29.806 ms | 29.954 ms |
 
 All three per-scenario committed Raft histories matched the expected binary event sequence. These are **single-run, paced GitHub-hosted loopback results** with small samples; the percentages describe the observed distribution only. The metrics are not low-level transport latency, not sustained maximum throughput, and do not establish a service-level target. In particular, fan-out copies are not independent ingested market events.
+
+### M7 four/eight subscriber closed-loop campaign (feature branch)
+
+In addition to the paced 1/2/4-subscriber baseline, CTest now exercises **eight simultaneously connected subscribers** receiving twelve unique events without duplicate, reordered or missing log indexes. GitHub Actions runs a separate **four-vs-eight subscriber**, **30-entry** closed-loop load experiment with `--interval-ms 0`, writing `build/subscriber-load-report.json` and uploading it as `tickraft-subscriber-load` after a successful run.
+
+```sh
+python3 scripts/benchmark_subscribers.py ./build/tickraft_auto_node \
+  --subscribers 4 8 --events 30 --interval-ms 0 \
+  --output build/subscriber-load-report.json
+```
+
+The report now separates **achieved unique Raft client submissions per second** during the submit phase from **fan-out copies delivered per second** across subscribers. It verifies strictly increasing indexes per consumer, unique payloads and full on-disk log agreement across all three replicas. Zero interval means the benchmark runs successive synchronous submit RPCs as quickly as this client can complete them; it does **not** create an independently controlled input arrival rate or establish peak/sustained capacity. Actual numeric results are recorded only after CI successfully completes.
