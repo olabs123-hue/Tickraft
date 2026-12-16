@@ -2,7 +2,7 @@
 
 A **work-in-progress** C++17 experimental sequenced market-data feed, with a planned three-node Raft-replicated log and subscriber gateway.
 
-**Status (December 2026): M1 protocol/feed implemented and tested; M2 local fsync-backed WAL implemented and tested. Raft, TCP cluster, subscriber gateway, distributed fault injection and benchmarks are NOT implemented.**
+**Status (December 2026): M1 protocol/feed implemented and tested; M2 local fsync-backed WAL implemented and tested. Raft log replication, quorum commits, TCP cluster, subscriber gateway, distributed fault injection and benchmarks are NOT implemented.**
 
 ## Current functionality
 
@@ -10,7 +10,8 @@ A **work-in-progress** C++17 experimental sequenced market-data feed, with a pla
 - Deterministic seeded synthetic feed generator; feed handler drops duplicates, buffers out-of-order messages, requests missing ranges through a callback and delivers strictly in sequence.
 - Bounded reorder buffer; overflow explicitly requires resync (network replay service not yet available).
 - **Single-node POSIX WAL**: length-prefixed encoded frames, append with fsync, reopening and replay, incomplete *trailing* record truncation and complete-record CRC error detection.
-- Ten standalone C++ test cases integrated with CTest. Linux/Unix environment required for POSIX fsync and ftruncate.
+- Ten protocol/feed/WAL and nine Raft election test cases integrated with CTest.
+- Election-only simulator uses durable hard-state files and synthetic tick-based messaging. No replicated entries or log-freshness voting checks yet. Linux/Unix environment required for POSIX fsync and ftruncate.
 
 ## Build and test
 
@@ -19,6 +20,7 @@ cmake -S . -B build -DCMAKE_BUILD_TYPE=Debug
 cmake --build build --parallel
 ctest --test-dir build --output-on-failure
 ./build/tickraft_tests
+./build/tickraft_raft_tests
 ~~~
 
 No external dependency or GoogleTest installation is required yet; the test executable uses a lightweight assertion harness.
@@ -36,7 +38,7 @@ synthetic binary feed -> validated/gap-detecting handler -> [Raft cluster: NOT B
 
 - [x] **M1:** binary encoder/decoder and CRC32; deterministic generator; gap/duplicate/out-of-order handling with tests.
 - [x] **M2 (local log only):** append-only fsync WAL, restart replay, incomplete-tail recovery tests. Gap replay requests exist as callbacks, but no integrated transport/replay server.
-- [ ] **M3:** Raft leader election in deterministic simulator.
+- [x] **M3 (election-only):** persistent term/vote, RequestVote, majority leader election, heartbeats, deterministic 3-node partitions/delays/drop/restart tests. All Raft logs remain empty; log replication and log-freshness checks belong to M4.
 - [ ] **M4:** Raft replication, commit rule and follower catch-up.
 - [ ] **M5:** 3 separate processes over TCP.
 - [ ] **M6:** snapshot + delta, bounded subscriber queues and slow-consumer resync.
@@ -51,6 +53,6 @@ synthetic binary feed -> validated/gap-detecting handler -> [Raft cluster: NOT B
 
 ## Safety and limitations
 
-Synthetic data only; no real exchange connectivity. The WAL uses local POSIX fsync, but makes no claims about power-loss durability across all filesystems, parent-directory syncing, checksummed WAL headers, concurrent writers, process-crash behavior beyond tested replay, or recovery of fully corrupt records. Multiple processes must **not** write the same WAL file. No distributed consensus guarantee exists. No measurements have been reported yet.
+Synthetic data only; no real exchange connectivity. The WAL uses local POSIX fsync, but makes no claims about power-loss durability across all filesystems, parent-directory syncing, checksummed WAL headers, concurrent writers, process-crash behavior beyond tested replay, or recovery of fully corrupt records. Multiple processes must **not** write the same WAL file. The election simulator is NOT a replicated Raft log and provides no quorum commit guarantee. No measurements have been reported yet.
 
 MIT licensed.
