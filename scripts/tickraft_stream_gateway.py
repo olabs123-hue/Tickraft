@@ -117,11 +117,12 @@ class Gateway:
                 if resync:
                     # A follower/old leader may have been contacted at a term boundary.
                     # Re-discover once before treating this as a stale cursor.
+                    previous_leader = self._leader
                     leader = await self.discover_leader()
                     if leader is None:
                         await asyncio.sleep(self.poll_interval)
                         continue
-                    if leader != self._leader:
+                    if leader != previous_leader:
                         continue
                     # Out-of-range cursor or leader unavailable: fail closed.
                     writer.write(response_frame(committed, 0, True, []))
