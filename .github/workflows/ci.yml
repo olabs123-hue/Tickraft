@@ -21,3 +21,13 @@ jobs:
           name: tickraft-failover-report
           path: build/failover-report.json
           if-no-files-found: ignore
+      - name: Measure paced subscriber fanout
+        run: |
+          python3 scripts/benchmark_subscribers.py ./build/tickraft_auto_node --subscribers 1 2 4 --events 12 --interval-ms 40 --output build/subscriber-fanout-report.json
+      - name: Upload subscriber fanout measurements
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: tickraft-subscriber-fanout
+          path: build/subscriber-fanout-report.json
+          if-no-files-found: ignore
