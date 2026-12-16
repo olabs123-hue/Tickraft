@@ -49,6 +49,22 @@ std::string encode_raft_rpc(const WireRaftRpc& msg){
     throw std::length_error("invalid identified submission sizes");
    put8(out,9);put32(out,static_cast<std::uint32_t>(m.request_id.size()));
    out+=m.request_id;put32(out,static_cast<std::uint32_t>(m.data.size()));out+=m.data;
+  }else if constexpr(std::is_same_v<T,SubscriberReadRequest>){
+   if(m.max_records==0||m.max_records>32)throw std::invalid_argument("invalid subscriber page limit");
+   put8(out,10);put64(out,m.after_index);put32(out,m.max_records);
+  }else if constexpr(std::is_same_v<T,SubscriberReadResponse>){
+   if(m.records.size()>32||m.next_index>m.committed_through)
+    throw std::length_error("invalid subscriber response");
+   put8(out,11);put64(out,m.committed_through);put64(out,m.next_index);
+   put8(out,m.resync_required?1:0);
+   put32(out,static_cast<std::uint32_t>(m.records.size()));
+   for(const auto& record:m.records){
+    if(record.payload.size()>kMaxEntryLength||out.size()+20+record.payload.size()>kMaxTcpFrame)
+     throw std::length_error("subscriber page exceeds frame limit");
+    put64(out,record.index);put64(out,record.term);
+    put32(out,static_cast<std::uint32_t>(record.payload.size()));
+    out+=record.payload;
+   }
   }else if constexpr(std::is_same_v<T,StatusResponse>){
    if(m.last_committed_data.size()>kMaxEntryLength)throw std::length_error("status entry too large");
    put8(out,8);put64(out,m.term);put64(out,m.commit_index);put64(out,m.entry_count);
@@ -83,6 +99,20 @@ WireRaftRpc decode_raft_rpc(const std::string& bytes){
  case 9:{IdentifiedSubmit v;auto id_len=r.u32();if(id_len==0||id_len>128)throw std::runtime_error("invalid request ID size");
   v.request_id=r.bytes(id_len);auto len=r.u32();if(len>kMaxEntryLength)throw std::runtime_error("client entry too large");
   v.data=r.bytes(len);r.finish();return v;}
+ case 10:{SubscriberReadRequest v;v.after_index=r.u64();v.max_records=r.u32();
+  if(v.max_records==0||v.max_records>32)throw std::runtime_error("invalid subscriber page limit");
+  r.finish();return v;}
+ case 11:{SubscriberReadResponse v;v.committed_through=r.u64();v.next_index=r.u64();
+  auto flag=r.u8();if(flag>1||v.next_index>v.committed_through)
+   throw std::runtime_error("invalid subscriber response");
+  v.resync_required=flag!=0;
+  const auto count=r.u32();if(count>32)throw std::runtime_error("subscriber page too large");
+  for(std::uint32_t i=0;i<count;++i){
+   SubscriberWireRecord record;record.index=r.u64();record.term=r.u64();
+   const auto size=r.u32();if(size>kMaxEntryLength)throw std::runtime_error("subscriber record too large");
+   record.payload=r.bytes(size);v.records.push_back(std::move(record));
+  }
+  r.finish();return v;}
  default:throw std::runtime_error("unknown Raft RPC type");
  }
 }
