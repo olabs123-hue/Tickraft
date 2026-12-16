@@ -1,8 +1,6 @@
 #!/usr/bin/env python3
 """Cross-process automatic election and failover smoke test (loopback only)."""
 import os
-import selectors
-import signal
 import socket
 import subprocess
 import sys
@@ -21,28 +19,16 @@ def free_ports():
             sock.close()
 
 
-def expect_leader(selector, candidates, timeout):
-    deadline = time.monotonic() + timeout
-    while time.monotonic() < deadline:
-        for key, _ in selector.select(timeout=0.15):
-            raw = key.fileobj.readline()
-            if not raw:
-                selector.unregister(key.fileobj)
-                continue
-            print(raw.rstrip(), flush=True)
-            tokens = raw.strip().split()
-            if len(tokens) == 3 and tokens[0] == "LEADER":
-                leader = int(tokens[1])
-                if leader in candidates:
-                    return leader
-    raise AssertionError("automatic leadership not observed")
+def expect_leader(ports, candidates, timeout):
+    """Observe actual stable elected leadership, not a possibly missed log line."""
+    from client_failover_test import wait_for_stable_leader
+    return wait_for_stable_leader(ports, candidates, timeout=timeout)
 
 
 def main(executable):
     ports = free_ports()
     with tempfile.TemporaryDirectory(prefix="tickraft-auto-") as directory:
         processes = {}
-        selector = selectors.DefaultSelector()
         try:
             for node_id in range(3):
                 command = [
@@ -50,24 +36,20 @@ def main(executable):
                     os.path.join(directory, f"node-{node_id}.bin"),
                 ]
                 process = subprocess.Popen(
-                    command, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
-                    text=True, bufsize=1,
+                    command, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
                 )
                 processes[node_id] = process
-                selector.register(process.stdout, selectors.EVENT_READ)
-            leader = expect_leader(selector, set(range(3)), 8.0)
+            leader = expect_leader(ports, set(range(3)), 15.0)
             assert processes[leader].poll() is None
             print(f"KILL_LEADER {leader}", flush=True)
             processes[leader].terminate()
             processes[leader].wait(timeout=3)
-            selector.unregister(processes[leader].stdout)
             other = set(range(3)) - {leader}
-            replacement = expect_leader(selector, other, 8.0)
+            replacement = expect_leader(ports, other, 15.0)
             assert processes[replacement].poll() is None
             remaining = next(iter(other - {replacement}))
             processes[remaining].terminate()
             processes[remaining].wait(timeout=3)
-            selector.unregister(processes[remaining].stdout)
             # The event log is diagnostic and can contain stale queued lines.
             # Assert actual leadership state after the minority loses quorum.
             from client_failover_test import status
@@ -100,9 +82,6 @@ def main(executable):
                 except subprocess.TimeoutExpired:
                     process.kill()
                     process.wait(timeout=3)
-                if process.stdout:
-                    process.stdout.close()
-            selector.close()
 
 
 if __name__ == "__main__":
