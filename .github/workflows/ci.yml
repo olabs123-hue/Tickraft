@@ -81,3 +81,13 @@ jobs:
           name: tickraft-measurement-acceptance
           path: build/measurement-acceptance.json
           if-no-files-found: ignore
+      - name: Measure subscriber load repeatability
+        run: |
+          python3 scripts/benchmark_repeatability.py ./build/tickraft_auto_node --subscribers 8 --rate 60 --events 60 --workers 8 --repetitions 3 --output build/repeatability-report.json
+      - name: Upload subscriber repeatability evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: tickraft-subscriber-repeatability
+          path: build/repeatability-report.json
+          if-no-files-found: ignore
