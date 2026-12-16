@@ -163,3 +163,8 @@ add_test(NAME subscriber_eight_client_closed_loop_smoke
          COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/scripts/benchmark_subscribers.py
                  $<TARGET_FILE:tickraft_auto_node> --subscribers 8 --events 12 --interval-ms 0)
 set_tests_properties(subscriber_eight_client_closed_loop_smoke PROPERTIES TIMEOUT 75)
+
+add_test(NAME subscriber_scheduled_offered_load_smoke
+         COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/scripts/benchmark_offered_load.py
+                 $<TARGET_FILE:tickraft_auto_node> --subscribers 2 --rates 12 --events 8 --workers 2)
+set_tests_properties(subscriber_scheduled_offered_load_smoke PROPERTIES TIMEOUT 55)
