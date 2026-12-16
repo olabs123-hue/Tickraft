@@ -15,7 +15,7 @@ Only loopback is supported. No TLS, identity, or authentication is provided.
 import argparse
 import asyncio
 import contextlib
-import os
+import socket
 import struct
 import sys
 from pathlib import Path
@@ -59,6 +59,11 @@ def parse_handshake(frame):
     return cursor, limit
 
 
+def needs_resync(committed, cursor, caught_up, max_backlog):
+    """After catching up, crossing a bounded lag requires a new snapshot."""
+    return caught_up and (committed < cursor or committed - cursor > max_backlog)
+
+
 class Gateway:
     def __init__(self, peers, max_clients=MAX_CLIENTS, poll_interval=POLL_SECONDS,
                  max_backlog=MAX_BACKLOG):
@@ -92,6 +97,9 @@ class Gateway:
             return
         self.active += 1
         writer.transport.set_write_buffer_limits(high=MAX_BUFFER, low=MAX_BUFFER // 2)
+        sock = writer.get_extra_info('socket')
+        if sock is not None:
+            sock.setsockopt(socket.SOL_SOCKET, socket.SO_SNDBUF, 64 * 1024)
         try:
             size = struct.unpack(">I", await asyncio.wait_for(reader.readexactly(4), 4))[0]
             if size > 128:
@@ -128,7 +136,7 @@ class Gateway:
                     writer.write(response_frame(committed, 0, True, []))
                     await asyncio.wait_for(writer.drain(), WRITE_TIMEOUT)
                     break
-                if caught_up and committed - cursor > self.max_backlog:
+                if needs_resync(committed, cursor, caught_up, self.max_backlog):
                     writer.write(response_frame(committed, 0, True, []))
                     await asyncio.wait_for(writer.drain(), WRITE_TIMEOUT)
                     break
