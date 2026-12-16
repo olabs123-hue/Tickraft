@@ -77,3 +77,7 @@ add_test(NAME randomized_election_timer_tests COMMAND tickraft_election_timer_te
 add_test(NAME repeated_network_failover_trials
          COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/repeated_failover_test.py $<TARGET_FILE:tickraft_auto_node>)
 set_tests_properties(repeated_network_failover_trials PROPERTIES TIMEOUT 90)
+
+add_test(NAME raft_partition_healing
+         COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/partition_healing_test.py $<TARGET_FILE:tickraft_auto_node>)
+set_tests_properties(raft_partition_healing PROPERTIES TIMEOUT 65)
