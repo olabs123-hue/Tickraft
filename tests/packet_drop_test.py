@@ -7,7 +7,7 @@ import tempfile
 from pathlib import Path
 
 sys.path.insert(0, os.path.dirname(__file__))
-from client_failover_test import ports, status, submit, wait_for_leader, wait_for_committed
+from client_failover_test import ports, status, submit, wait_for_stable_leader, wait_for_committed
 from replica_state_checks import assert_equal_committed_histories
 
 
@@ -24,7 +24,7 @@ def main(executable):
                 processes[index] = subprocess.Popen(
                     command, env=env, stdout=subprocess.DEVNULL,
                     stderr=subprocess.DEVNULL)
-            leader = wait_for_leader(assigned, {0, 1, 2}, timeout=12)
+            leader = wait_for_stable_leader(assigned, {0, 1, 2}, timeout=18)
             target = next(i for i in range(3) if i != leader)
             surviving_peer = next(i for i in range(3)
                                   if i != leader and i != target)
