@@ -5,6 +5,8 @@
 #include <string>
 #include <chrono>
 #include <thread>
+#include <map>
+#include <utility>
 
 namespace tickraft {
 // Test-only dynamic link-fault hook. If TICKRAFT_PARTITION_DIR is unset,
@@ -33,5 +35,23 @@ inline void delay_peer(std::uint64_t self,std::uint64_t peer){
    return;
   }
  }
+}
+}
+// Test-only periodic RPC loss: node<N>.drop contains "peer_id every_n".
+// For a matching link, every Nth outgoing RPC is omitted. Counters are
+// process-local and deterministic for a given call sequence. N=1 means all.
+inline bool drop_peer(std::uint64_t self,std::uint64_t peer){
+ const char* dir=std::getenv("TICKRAFT_PARTITION_DIR");
+ if(!dir||!*dir)return false;
+ std::ifstream file(std::string(dir)+"/node"+std::to_string(self)+".drop");
+ std::uint64_t id=0,interval=0;
+ while(file>>id>>interval){
+  if(id!=peer||interval==0||interval>1000000)continue;
+  static std::map<std::pair<std::uint64_t,std::uint64_t>,std::uint64_t> counts;
+  auto& count=counts[{self,peer}];
+  ++count;
+  return count%interval==0;
+ }
+ return false;
 }
 }
