@@ -71,3 +71,13 @@ jobs:
           name: tickraft-subscriber-extended-load
           path: build/offered-load-extended.json
           if-no-files-found: ignore
+      - name: Validate benchmark evidence and write acceptance manifest
+        run: |
+          python3 scripts/validate_measurements.py --input-dir build --output build/measurement-acceptance.json
+      - name: Upload verified acceptance manifest
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: tickraft-measurement-acceptance
+          path: build/measurement-acceptance.json
+          if-no-files-found: ignore
