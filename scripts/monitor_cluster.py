@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Read-only one-shot TickRaft operational health probe.
 
-Check three local Raft status endpoints plus a local TCP stream-gateway socket.
+Check three local Raft status endpoints plus an initial framed gateway subscription.
 Exit 0 on healthy state, 2 on detected alert, 3 on malformed configuration.
 JSON output is suitable for external scheduled monitoring; this command does
 NOT schedule itself, send notifications, or prove formal consensus correctness.
@@ -9,6 +9,7 @@ NOT schedule itself, send notifications, or prove formal consensus correctness.
 import argparse
 import json
 import socket
+import struct
 import sys
 import time
 from pathlib import Path
@@ -25,7 +26,48 @@ def gateway_reachable(port, timeout=1.0):
         return False
 
 
-def assess(states, gateway_ok, max_lag=2):
+
+def gateway_subscription_healthy(port, timeout=3.0):
+    """Verify first framed snapshot response, not merely TCP accept."""
+    def read_exact(conn, size):
+        data = bytearray()
+        while len(data) < size:
+            chunk = conn.recv(size - len(data))
+            if not chunk:
+                raise ConnectionError("truncated subscriber response")
+            data.extend(chunk)
+        return bytes(data)
+
+    try:
+        with socket.create_connection(("127.0.0.1", port), timeout=timeout) as conn:
+            conn.settimeout(timeout)
+            request = b"TRPC" + bytes([1, 10]) + struct.pack(">QI", 0, 1)
+            conn.sendall(struct.pack(">I", len(request)) + request)
+            frame_size = struct.unpack(">I", read_exact(conn, 4))[0]
+            if frame_size < 27 or frame_size > 65536:
+                return False
+            packet = read_exact(conn, frame_size)
+            if not packet.startswith(b"TRPC" + bytes([1, 11])):
+                return False
+            committed, cursor, resync, count = struct.unpack_from(">QQBI", packet, 6)
+            if cursor > committed or resync != 0 or count > 1:
+                return False
+            offset = 27
+            for _ in range(count):
+                if offset + 20 > len(packet):
+                    return False
+                index, term, length = struct.unpack_from(">QQI", packet, offset)
+                offset += 20
+                if index == 0 or index > cursor or term == 0 or length > 65535:
+                    return False
+                offset += length
+                if offset > len(packet):
+                    return False
+            return offset == len(packet)
+    except (OSError, ConnectionError, ValueError, struct.error):
+        return False
+
+def assess(states, gateway_ok, max_lag=2, subscription_ok=None):
     """Use sampled statuses to detect unavailability, split leader claims and lag."""
     if max_lag < 0:
         raise ValueError("negative lag threshold")
@@ -49,6 +91,8 @@ def assess(states, gateway_ok, max_lag=2):
         top_commit = 0
     if not gateway_ok:
         alerts.append("STREAM_GATEWAY_UNREACHABLE")
+    elif subscription_ok is False:
+        alerts.append("STREAM_GATEWAY_SUBSCRIPTION_FAILED")
     return {
         "status": "ALERT" if alerts else "OK",
         "alerts": alerts,
@@ -63,6 +107,7 @@ def assess(states, gateway_ok, max_lag=2):
                if info is not None else {})
         } for node, info in sorted(states.items())},
         "gateway_tcp_reachable": gateway_ok,
+        "gateway_subscription_healthy": subscription_ok,
     }
 
 
@@ -73,7 +118,9 @@ def run(ports, gateway, max_lag):
             states[node] = status(port)
         except (OSError, RuntimeError, AssertionError, TimeoutError):
             states[node] = None
-    return assess(states, gateway_reachable(gateway), max_lag)
+    gateway_ok = gateway_reachable(gateway)
+    subscription_ok = gateway_subscription_healthy(gateway) if gateway_ok else None
+    return assess(states, gateway_ok, max_lag, subscription_ok)
 
 
 def main():
@@ -90,8 +137,9 @@ def main():
     measurement = run(args.peers, args.gateway, args.max_lag)
     measurement["timestamp_unix_ms"] = int(time.time() * 1000)
     measurement["scope"] = (
-        "One-point-in-time loopback TCP/status sampling; gateway TCP connect "
-        "is not a functional subscription check; follower lag may be transient"
+        "One-point-in-time loopback TCP/status sampling; gateway handshake "
+        "checks a valid initial subscriber frame, not continued stream delivery; "
+        "follower lag and leader elections may be transient"
     )
     serialized = json.dumps(measurement, indent=2) + "\n"
     if args.output:
