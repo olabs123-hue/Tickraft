@@ -76,7 +76,10 @@ async def run():
             # remain healthy and do not block the listening socket.
             rejected,three=await subscribe(port)
             writers.append(three)
-            assert await asyncio.wait_for(rejected.read(),3)==b""
+            try:
+                assert await asyncio.wait_for(rejected.read(),3)==b""
+            except ConnectionResetError:
+                pass  # OS may reset a deliberately rejected connection
             assert gateway.active==2, gateway.active
             # Produce a burst greater than backlog. Both caught-up clients
             # must receive an explicit fail-closed RESYNC frame and EOF.
@@ -98,7 +101,10 @@ async def run():
             writers.append(bad_writer)
             bad_writer.write(struct.pack(">I",5)+b"wrong")
             await bad_writer.drain()
-            assert await asyncio.wait_for(bad_reader.read(),3)==b""
+            try:
+                assert await asyncio.wait_for(bad_reader.read(),3)==b""
+            except ConnectionResetError:
+                pass  # malformed handshake is closed immediately
             print("PASS 2 live streams, max-client rejection, overflow RESYNC, "
                   "EOF, new snapshot and malformed-session isolation",flush=True)
         finally:
