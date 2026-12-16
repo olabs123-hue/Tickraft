@@ -112,6 +112,21 @@ int main(int argc,char** argv){
       if(req->leader_id!=id)campaign.step_down();
       deadline=Clock::now()+election_delay(id,replica.term());
      }
+    }else if(const auto* submit=std::get_if<tickraft::ClientSubmit>(&rpc)){
+     // Only a currently elected leader can accept a proposal.
+     // Ambiguous timeouts are not automatically retried or deduplicated.
+     const bool committed=campaign.leader()&&campaign.propose(submit->data);
+     response=tickraft::ClientResult{replica.term(),replica.commit_index(),committed};
+     if(!campaign.leader())deadline=Clock::now()+election_delay(id,replica.term());
+    }else if(std::holds_alternative<tickraft::StatusRequest>(rpc)){
+     tickraft::StatusResponse status;
+     status.term=replica.term();status.commit_index=replica.commit_index();
+     status.entry_count=replica.entries().size();status.leader=campaign.leader();
+     if(status.commit_index){
+      const auto& last=replica.entries().at(static_cast<std::size_t>(status.commit_index-1));
+      status.last_committed_term=last.term;status.last_committed_data=last.data;
+     }
+     response=std::move(status);
     }else throw std::runtime_error("expected request");
     tickraft::send_frame(peer.fd,tickraft::encode_raft_rpc(response));
    }catch(const std::exception& e){
