@@ -34,6 +34,7 @@ def main():
     parser.add_argument("port", type=int, help="Loopback port of a TickRaft auto node")
     parser.add_argument("command", choices=["status", "submit"])
     parser.add_argument("payload", nargs="?", help="UTF-8 data to submit")
+    parser.add_argument("--request-id", help="Stable ID for safe identified retries")
     args = parser.parse_args()
     if args.command == "submit":
         if args.payload is None:
