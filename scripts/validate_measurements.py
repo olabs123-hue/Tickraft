@@ -89,6 +89,11 @@ def validate_offered(data):
         positive(item["observed_delivery_rate_copies_per_s"], "delivery rate")
         timing(item["scheduler_release_delay_ms"], "scheduler delay")
         timing(item["submit_start_to_receive_ms"], "submit-to-delivery")
+        latency = item["submit_start_to_receive_ms"]
+        if "p99_sample" in latency:
+            positive(latency["p99_sample"], "submit-to-delivery p99", allow_zero=True)
+            require(latency["p95_sample"] <= latency["p99_sample"] <= latency["maximum"],
+                    "invalid observed p99 order")
     return {"scenarios": len(cases), "all_copies_and_histories_verified": True}
 
 
