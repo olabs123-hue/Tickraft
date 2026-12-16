@@ -16,6 +16,7 @@ public:
  TcpListener(const TcpListener&) = delete;
  TcpListener& operator=(const TcpListener&) = delete;
  int accept_one() const;
+ int native_handle() const noexcept {return fd_;}
  std::uint16_t port() const noexcept { return port_; }
 private:
  int fd_ = -1;
