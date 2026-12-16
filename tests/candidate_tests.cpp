@@ -1,5 +1,6 @@
 #include "tickraft/network_replica.hpp"
 #include <cstdio>
+#include <cstdlib>
 #include <functional>
 #include <iostream>
 #include <stdexcept>
