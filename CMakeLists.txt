@@ -98,3 +98,8 @@ set_tests_properties(concurrent_client_committed_history PROPERTIES TIMEOUT 55)
 add_test(NAME identified_client_retry_failover
          COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/idempotency_failover_test.py $<TARGET_FILE:tickraft_auto_node>)
 set_tests_properties(identified_client_retry_failover PROPERTIES TIMEOUT 55)
+
+add_executable(tickraft_idempotency_tests tests/idempotency_tests.cpp)
+target_link_libraries(tickraft_idempotency_tests PRIVATE tickraft)
+target_compile_options(tickraft_idempotency_tests PRIVATE -Wall -Wextra -Wpedantic -Werror)
+add_test(NAME identified_log_envelope_tests COMMAND tickraft_idempotency_tests)
