@@ -153,3 +153,8 @@ set_tests_properties(subscriber_stream_backpressure_sockets PROPERTIES TIMEOUT 2
 add_test(NAME subscriber_slow_tcp_socket_isolation
          COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/stream_slow_socket_test.py)
 set_tests_properties(subscriber_slow_tcp_socket_isolation PROPERTIES TIMEOUT 25)
+
+add_test(NAME subscriber_fanout_benchmark_smoke
+         COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/scripts/benchmark_subscribers.py
+                 $<TARGET_FILE:tickraft_auto_node> --subscribers 1 2 --events 5 --interval-ms 40)
+set_tests_properties(subscriber_fanout_benchmark_smoke PROPERTIES TIMEOUT 90)
