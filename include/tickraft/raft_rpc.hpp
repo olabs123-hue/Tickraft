@@ -54,8 +54,34 @@ struct StatusResponse {
    last_committed_term==o.last_committed_term&&last_committed_data==o.last_committed_data&&leader==o.leader;
  }
 };
+// Read-only bounded subscriber paging. Index 0 starts a snapshot; later
+// requests resume after next_index. Only committed records are returned.
+struct SubscriberReadRequest {
+ std::uint64_t after_index=0;
+ std::uint32_t max_records=16;
+ bool operator==(const SubscriberReadRequest& o)const{
+  return after_index==o.after_index&&max_records==o.max_records;
+ }
+};
+struct SubscriberWireRecord {
+ std::uint64_t index=0,term=0;
+ std::string payload;
+ bool operator==(const SubscriberWireRecord& o)const{
+  return index==o.index&&term==o.term&&payload==o.payload;
+ }
+};
+struct SubscriberReadResponse {
+ std::uint64_t committed_through=0,next_index=0;
+ bool resync_required=false;
+ std::vector<SubscriberWireRecord> records;
+ bool operator==(const SubscriberReadResponse& o)const{
+  return committed_through==o.committed_through&&next_index==o.next_index&&
+   resync_required==o.resync_required&&records==o.records;
+ }
+};
 using WireRaftRpc=std::variant<VoteRequest,VoteResponse,AppendRequest,AppendResponse,
-                               ClientSubmit,ClientResult,StatusRequest,StatusResponse,IdentifiedSubmit>;
+                               ClientSubmit,ClientResult,StatusRequest,StatusResponse,IdentifiedSubmit,
+                               SubscriberReadRequest,SubscriberReadResponse>;
 std::string encode_raft_rpc(const WireRaftRpc& msg);
 WireRaftRpc decode_raft_rpc(const std::string& bytes);
 }
