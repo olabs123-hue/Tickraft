@@ -126,3 +126,8 @@ add_test(NAME measured_leader_crash_recovery
          COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/scripts/benchmark_failover.py
                  $<TARGET_FILE:tickraft_auto_node> --trials 3)
 set_tests_properties(measured_leader_crash_recovery PROPERTIES TIMEOUT 100)
+
+add_executable(tickraft_subscriber_tests tests/subscriber_tests.cpp)
+target_link_libraries(tickraft_subscriber_tests PRIVATE tickraft)
+target_compile_options(tickraft_subscriber_tests PRIVATE -Wall -Wextra -Wpedantic -Werror)
+add_test(NAME subscriber_snapshot_delta_resync COMMAND tickraft_subscriber_tests)
