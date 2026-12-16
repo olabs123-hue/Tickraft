@@ -1,6 +1,6 @@
 # TickRaft acceptance status — 2026-12-16
 
-**Scope:** development branch `feature/m5-tcp-transport`, PR [#1](https://github.com/olabs123-hue/Tickraft/pull/1), three local Linux TCP Raft processes, separate Python asyncio streaming gateway. **Not a production acceptance or a guarantee.** Measurements are hardware/runner-dependent and must not be represented as independent financial exchange feed capacity.
+**Scope:** merged PR [#1](https://github.com/olabs123-hue/Tickraft/pull/1) on `main`, with verified [post-merge CI](https://github.com/olabs123-hue/Tickraft/actions/runs/49863349327), three local Linux TCP Raft processes, separate Python asyncio streaming gateway. **Not a production acceptance or a guarantee.** Measurements are hardware/runner-dependent and must not be represented as independent financial exchange feed capacity.
 
 ## Verified experimental capabilities
 
@@ -18,7 +18,7 @@ The extended eight-client experiment measured **60.150** and **119.769** unique 
 
 ## Automated test-suite scope
 
-The development branch registers **41 CTest tests** in `CMakeLists.txt` (C++ executables and Python-driven integration/regression tests). This number is a count of registered CTest entries, **not** the number of assertions or distinct fault-injection trials, and does not by itself certify every test on the latest commit as passing. Reproduce the registration count with `ctest --test-dir build -N` after CMake configuration and a build; check GitHub Actions for actual execution results.
+The main branch registers **41 CTest tests** in `CMakeLists.txt` (C++ executables and Python-driven integration/regression tests). This number is a count of registered CTest entries, **not** the number of assertions or distinct fault-injection trials, and does not by itself certify every test on the latest commit as passing. Reproduce the registration count with `ctest --test-dir build -N` after CMake configuration and a build; check GitHub Actions for actual execution results.
 
 ## Outstanding before a production-readiness claim
 
@@ -31,4 +31,4 @@ The development branch registers **41 CTest tests** in `CMakeLists.txt` (C++ exe
 
 **Decision:** the observed development tests justify describing TickRaft as an experimental fault-tolerant C++ market-data log with persistent subscriber fan-out. They do **not** justify calling it a production exchange system, formally verified Raft, universally lossless, or capable of a particular p99 latency.
 
-Do not merge PR #1 or mark M8 production-complete solely because CI is green.
+PR #1 was squash-merged into `main` for the experimental milestones. Do not mark M8 production-complete solely because CI is green.
