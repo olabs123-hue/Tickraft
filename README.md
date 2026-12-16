@@ -159,3 +159,15 @@ This is more demanding than recovering an uncommitted entry after restarting the
 ## M5 internal log namespace isolation (feature branch)
 
 The legacy anonymous client submission endpoint now rejects payloads that are byte-for-byte valid `TID2` identified-request envelopes or the reserved `TRB2` current-term barrier marker. Previously, a crafted anonymous payload could imitate a durable client request ID, allowing later identified-client retries to misclassify an anonymous entry as their original request. Identified submissions continue to use wire type 9 and the replicated ID envelope. The `identified_client_retry_failover` regression now verifies that these two forged anonymous submissions are rejected without advancing the log, while genuine identified binary submissions and retry/failover behavior remain operational. This is namespace isolation for the current prototype, not authentication or authorization of client identities.
+
+## M5 measured crash recovery (feature branch)
+
+Run a reproducible, three-process loopback leader-crash experiment:
+
+```sh
+python3 scripts/benchmark_failover.py ./build/tickraft_auto_node --trials 10 --output reports/failover-local.json
+```
+
+Every independent trial starts a fresh three-node cluster, commits a binary-safe entry to all replicas, **SIGKILLs the leader**, waits for a stable replacement leader, commits a second entry, and compares the surviving replicas' full persisted committed-entry histories (terms and payloads). The report includes every individual observation plus the median and maximum leader-recovery time and time to the next converged commit. CI runs **three trials** by default for regression coverage; ten or more trials are recommended for exploratory measurements. Values reported by the script are experimental observations, not fixed system properties or production SLAs.
+
+**Timing definitions:** the timer begins after the operating system has reaped the killed process, and ends on the client's stable-leadership detection or post-failure committed-log convergence. Polling cadence, RPC blocking and client delays contribute to these observations. A sample of three cannot support a credible p99 or general performance guarantee. All figures should be copied from actual recorded report output, never substituted with placeholders or invented numbers.
