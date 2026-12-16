@@ -273,3 +273,18 @@ A [successful 31-test GitHub Actions run](https://github.com/olabs123-hue/Tickra
 | Subscriber order and durable Raft log match | Passed | Passed |
 
 **Measurement caution:** both scenarios used 30 synchronous submissions, with no additional sleep between completed client-submit RPCs. The reported fan-out delivery rate counts multiple copies of the same committed record and cannot be described as market-data ingest throughput. The reported submission rates cover the short submission phase, not steady-state saturation. One run per configuration is insufficient to conclude statistically that eight subscribers reduce latency or to claim an SLO, p99, or sustained throughput. Future studies should use longer runs, independent offered-load generators, larger sample counts and reproducible machine specifications.
+
+### Verified scheduled offered-load baseline (2026-12-16)
+
+The first absolute-clock scheduled-arrival experiment completed in [GitHub Actions run 49850099611](https://github.com/olabs123-hue/Tickraft/actions/runs/49850099611) and uploaded [its JSON evidence](https://github.com/olabs123-hue/Tickraft/actions/runs/49850099611/artifacts/17023559172). All **32 CTests passed**. Three TCP Raft processes, a separate gateway, four client-submit workers and 20 unique events per configuration were used.
+
+| Subscribers | Target offered unique events/s | Achieved commit events/s | Median submit-to-receipt | Within-run sample p95 | Expected copies delivered |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 4 | 15 | 15.721 | 14.366 ms | 30.778 ms | 80/80 |
+| 4 | 30 | 31.325 | 5.727 ms | 19.854 ms | 80/80 |
+| 8 | 15 | 15.726 | 6.422 ms | 20.147 ms | 160/160 |
+| 8 | 30 | 31.300 | 8.543 ms | 23.845 ms | 160/160 |
+
+Across these four configurations, scheduler-release delay was recorded separately, with observed maximum values ranging from 0.187 to 0.328 ms. All subscribers received in-order, matching payloads, with the durable history verified on all three replicas. Rates are estimated over finite measurement windows; in particular, 31.3/s at a nominal 30/s reflects the duration of the observed submission window, **not** the scheduler exceeding its requested long-run average.
+
+**Limitations:** only 20 unique requests were used per configuration; these results do not establish saturation, hardware-independent capacity, sustained service levels or statistically supported p99. Python threads and a single CI host contribute scheduling and loopback variability. This open-loop approximation schedules client work at absolute monotonic deadlines, but is not a distributed offered-load appliance.
