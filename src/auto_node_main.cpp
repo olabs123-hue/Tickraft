@@ -105,6 +105,7 @@ int main(int argc,char** argv){
     tickraft::WireRaftRpc response;
     if(const auto* req=std::get_if<tickraft::VoteRequest>(&rpc)){
      if(tickraft::blocked_peer(id,req->candidate_id))continue;
+     tickraft::delay_peer(id,req->candidate_id);
      const auto answer=replica.on_vote(*req);
      response=answer;
      if(answer.granted){
