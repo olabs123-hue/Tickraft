@@ -56,7 +56,7 @@ def main(executable):
             raw = rpc(assigned[leader], bytes([5]) + struct.pack(">I", len(marker)) + marker)
             assert len(raw) == 18 and raw[17] == 0
             assert status(assigned[leader])["count"] == 0
-            payload = b"request\\x00with-binary"
+            payload = b"request\x00with-binary"
             ok, _, index = submit_id(assigned[leader], "clientA:seq-1", payload)
             assert ok and index == 1
             wait_for_commit(assigned, 1)
