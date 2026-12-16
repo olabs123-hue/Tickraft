@@ -127,6 +127,16 @@ int main(int argc,char** argv){
      const bool committed=campaign.leader()&&campaign.propose(submit->data);
      response=tickraft::ClientResult{replica.term(),replica.commit_index(),committed};
      if(!campaign.leader())deadline=Clock::now()+election_timeout.next();
+    }else if(const auto* identified=std::get_if<tickraft::IdentifiedSubmit>(&rpc)){
+     bool committed=false;
+     std::uint64_t original_index=0;
+     if(campaign.leader()){
+      const auto result=campaign.propose_identified(identified->request_id,identified->data);
+      committed=result.first;
+      original_index=result.second;
+     }
+     response=tickraft::ClientResult{replica.term(),original_index,committed};
+     if(!campaign.leader())deadline=Clock::now()+election_timeout.next();
     }else if(std::holds_alternative<tickraft::StatusRequest>(rpc)){
      tickraft::StatusResponse status;
      status.term=replica.term();status.commit_index=replica.commit_index();
