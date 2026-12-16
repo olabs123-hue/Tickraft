@@ -30,3 +30,4 @@ std::vector<Message> WriteAheadLog::recover(){syscheck(::lseek(fd_,0,SEEK_SET)>=
  }
  syscheck(::lseek(fd_,0,SEEK_END)>=0,"seek WAL end");return out;
 }
+}
