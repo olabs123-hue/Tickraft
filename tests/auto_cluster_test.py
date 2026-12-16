@@ -68,20 +68,27 @@ def main(executable):
             processes[remaining].terminate()
             processes[remaining].wait(timeout=3)
             selector.unregister(processes[remaining].stdout)
-            # One surviving node cannot maintain a 2-of-3 quorum.
-            deadline = time.monotonic() + 6
-            lost_quorum = False
-            while time.monotonic() < deadline and not lost_quorum:
-                for key, _ in selector.select(timeout=0.15):
-                    raw = key.fileobj.readline()
-                    if not raw:
-                        selector.unregister(key.fileobj)
-                        continue
-                    print(raw.rstrip(), flush=True)
-                    if raw.startswith(f"QUORUM_LOST {replacement}"):
-                        lost_quorum = True
+            # The event log is diagnostic and can contain stale queued lines.
+            # Assert actual leadership state after the minority loses quorum.
+            from client_failover_test import status
+            deadline = time.monotonic() + 8
+            demoted = False
+            while time.monotonic() < deadline:
+                if processes[replacement].poll() is not None:
+                    raise AssertionError("replacement process exited unexpectedly")
+                try:
+                    if not status(ports[replacement])["leader"]:
+                        demoted = True
                         break
-            assert lost_quorum, "surviving minority failed to step down"
+                except (OSError, RuntimeError, AssertionError, TimeoutError):
+                    pass
+                time.sleep(0.1)
+            assert demoted, "surviving minority remained leader without quorum"
+            # Confirm it stays demoted across several election/heartbeat cycles.
+            for _ in range(5):
+                time.sleep(0.12)
+                assert not status(ports[replacement])["leader"], (
+                    "minority regained leadership without quorum")
             print(f"PASS automatic replacement {leader} -> {replacement} and quorum-loss demotion")
         finally:
             for process in processes.values():
