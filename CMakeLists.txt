@@ -55,3 +55,12 @@ add_executable(tickraft_network_campaign_tests tests/network_campaign_tests.cpp)
 target_link_libraries(tickraft_network_campaign_tests PRIVATE tickraft Threads::Threads)
 target_compile_options(tickraft_network_campaign_tests PRIVATE -Wall -Wextra -Wpedantic -Werror)
 add_test(NAME network_campaign_tests COMMAND tickraft_network_campaign_tests $<TARGET_FILE:tickraft_node>)
+
+add_executable(tickraft_auto_node src/auto_node_main.cpp)
+target_link_libraries(tickraft_auto_node PRIVATE tickraft Threads::Threads)
+target_compile_options(tickraft_auto_node PRIVATE -Wall -Wextra -Wpedantic -Werror)
+
+find_package(Python3 COMPONENTS Interpreter REQUIRED)
+add_test(NAME automatic_leader_failover
+         COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/auto_cluster_test.py $<TARGET_FILE:tickraft_auto_node>)
+set_tests_properties(automatic_leader_failover PROPERTIES TIMEOUT 30)
