@@ -67,3 +67,9 @@ The new `ReplicatedCluster` in `include/tickraft/replication.hpp` and `src/repli
 The M5 branch adds a loopback TCP listener/client and bounded length-prefixed binary framing (1 MiB maximum), plus versioned Raft RPC encoding and decoding. RPC types include `VoteRequest`, `VoteResponse`, `AppendRequest`, and `AppendResponse`. The codec checks lengths, versions, message types, booleans, truncation, and trailing bytes. Unit tests cover framing, round trips, and malformed data.
 
 **Important:** these messages are not yet dispatched into M3/M4 Raft state machines across separate processes. Consequently there is still no networked leader election, quorum-committed data, or failover guarantee. The transport binds only to loopback for the test foundation. Next: implement a live node runtime and integrate vote/append handling with persisted Raft state.
+
+## M5 candidate-side milestone (feature branch)
+
+`PersistentRaftReplica::begin_election(own_id)` durably increments the term and records a self-vote, returning a RequestVote with local log freshness metadata. `append_as_leader` durably stages an entry for a prospective leader, and `commit_through` enforces local bounds and the current-term commit restriction. Tests cover restart persistence, one-vote-per-term, and local commit guards.
+
+These are **building blocks, not proof of consensus**: the caller is responsible for collecting an actual majority of VoteResponses before invoking leader-side operations, and majority AppendResponses before advancing commit. An automatic election scheduler, network leader replication loop, quorum-vote enforcement, and failover tests are still outstanding. Do not use these primitives as a production cluster.
