@@ -61,3 +61,13 @@ jobs:
           name: tickraft-subscriber-high-offered-load
           path: build/offered-load-high-rate.json
           if-no-files-found: ignore
+      - name: Measure extended 200-event eight-subscriber offered load
+        run: |
+          python3 scripts/benchmark_offered_load.py ./build/tickraft_auto_node --subscribers 8 --rates 60 120 --events 200 --workers 8 --output build/offered-load-extended.json
+      - name: Upload extended offered-load measurements
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: tickraft-subscriber-extended-load
+          path: build/offered-load-extended.json
+          if-no-files-found: ignore
