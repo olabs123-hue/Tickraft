@@ -168,3 +168,7 @@ add_test(NAME subscriber_scheduled_offered_load_smoke
          COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/scripts/benchmark_offered_load.py
                  $<TARGET_FILE:tickraft_auto_node> --subscribers 2 --rates 12 --events 8 --workers 2)
 set_tests_properties(subscriber_scheduled_offered_load_smoke PROPERTIES TIMEOUT 55)
+
+add_test(NAME measurement_acceptance_validation
+         COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/measurement_acceptance_tests.py)
+set_tests_properties(measurement_acceptance_validation PROPERTIES TIMEOUT 10)
