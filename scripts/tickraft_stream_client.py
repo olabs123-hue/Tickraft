@@ -5,16 +5,59 @@ Start the gateway first, then:
   python3 scripts/tickraft_stream_client.py 19100 --pages 5 --cursor 0
 
 The client prints binary payloads as hex and the last committed cursor.
-Reconnect with the last confirmed cursor; after RESYNC_REQUIRED restart at 0.
+Reconnect with the last confirmed cursor; after RESYNC_REQUIRED restart at 0.\nOptional --checkpoint stores a page cursor atomically; it provides at-least-once\nreplay after crashes, NOT exactly-once downstream delivery.
 """
 import argparse
+import json
+import os
+from pathlib import Path
 import socket
 import struct
+import tempfile
 
 from tickraft_subscriber import MAGIC, recv_exact
 
 
-def consume(port, cursor, page_limit, maximum_pages):
+
+def load_checkpoint(path):
+    """Read last fully processed page cursor; malformed files fail closed."""
+    if not path.exists():
+        return 0
+    data=json.loads(path.read_text(encoding="utf-8"))
+    if (not isinstance(data,dict) or data.get("schema")!=1 or
+        type(data.get("cursor")) is not int or not 0<=data["cursor"]<2**64):
+        raise ValueError("invalid checkpoint file")
+    return data["cursor"]
+
+
+def save_checkpoint(path,cursor):
+    """Atomically publish a resume cursor after processing a complete page.
+
+    The user must make output processing idempotent: crashes between emitting
+    data and persisting the cursor can replay the just-emitted page.
+    """
+    if type(cursor) is not int or not 0<=cursor<2**64:
+        raise ValueError("invalid checkpoint cursor")
+    path.parent.mkdir(parents=True,exist_ok=True)
+    fd,name=tempfile.mkstemp(prefix=".tickraft-cursor-",dir=path.parent)
+    try:
+        with os.fdopen(fd,"w",encoding="utf-8") as handle:
+            json.dump({"schema":1,"cursor":cursor},handle)
+            handle.write("\\n")
+            handle.flush()
+            os.fsync(handle.fileno())
+        os.replace(name,path)
+        # Make the rename crash-durable on POSIX filesystems that support it.
+        dir_fd=os.open(path.parent,os.O_RDONLY)
+        try:
+            os.fsync(dir_fd)
+        finally:
+            os.close(dir_fd)
+    finally:
+        if os.path.exists(name):
+            os.unlink(name)
+
+def consume(port, cursor, page_limit, maximum_pages, checkpoint=None):
     handshake = MAGIC + bytes([10]) + struct.pack(">QI", cursor, page_limit)
     with socket.create_connection(("127.0.0.1", port), timeout=4) as conn:
         conn.settimeout(30)
@@ -50,6 +93,8 @@ def consume(port, cursor, page_limit, maximum_pages):
             for index, term, payload in records:
                 print(f"index={index} term={term} payload_hex={payload.hex()}", flush=True)
             cursor = next_cursor
+            if checkpoint is not None:
+                save_checkpoint(checkpoint,cursor)
             print(f"cursor={cursor} committed_through={committed}", flush=True)
 
 
@@ -59,12 +104,24 @@ def main():
     parser.add_argument("--cursor", type=int, default=0)
     parser.add_argument("--limit", type=int, default=8)
     parser.add_argument("--pages", type=int, default=5)
+    parser.add_argument("--checkpoint",type=Path,help="durable last processed log-index cursor")
+    parser.add_argument("--reset-checkpoint",action="store_true",help="start a new snapshot at index 0")
     args = parser.parse_args()
     if not 1 <= args.port <= 65535 or not 0 <= args.cursor < 2 ** 64:
         parser.error("invalid port or cursor")
     if not 1 <= args.limit <= 32 or not 1 <= args.pages <= 1000000:
         parser.error("invalid page limit or page count")
-    consume(args.port, args.cursor, args.limit, args.pages)
+    if args.reset_checkpoint and args.checkpoint is None:
+        parser.error("--reset-checkpoint requires --checkpoint")
+    if args.checkpoint is not None:
+        if args.reset_checkpoint:
+            save_checkpoint(args.checkpoint,0)
+            args.cursor=0
+        else:
+            if args.cursor != 0:
+                parser.error("choose --cursor or --checkpoint, not both")
+            args.cursor=load_checkpoint(args.checkpoint)
+    consume(args.port,args.cursor,args.limit,args.pages,args.checkpoint)
 
 
 if __name__ == "__main__":
