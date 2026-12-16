@@ -149,3 +149,7 @@ set_tests_properties(persistent_subscriber_stream_failover PROPERTIES TIMEOUT 80
 add_test(NAME subscriber_stream_backpressure_sockets
          COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/stream_backpressure_test.py)
 set_tests_properties(subscriber_stream_backpressure_sockets PROPERTIES TIMEOUT 20)
+
+add_test(NAME subscriber_slow_tcp_socket_isolation
+         COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/stream_slow_socket_test.py)
+set_tests_properties(subscriber_slow_tcp_socket_isolation PROPERTIES TIMEOUT 25)
